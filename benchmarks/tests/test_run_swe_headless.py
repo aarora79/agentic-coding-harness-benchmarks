@@ -28,6 +28,8 @@ _spec.loader.exec_module(harness)
 import unittest  # noqa: E402
 from unittest import mock  # noqa: E402
 
+import yaml  # noqa: E402
+
 from dataset_loader import Dataset, DatasetError, Task  # noqa: E402
 from runner_config import RunnerConfig  # noqa: E402
 
@@ -2301,6 +2303,58 @@ class OmpModelResolutionTest(unittest.TestCase):
             self.assertIsNone(
                 harness._require_omp_bedrock_model(self._bedrock_config(), {})
             )
+
+    def test_require_model_registers_missing_id_in_agent_dir(self) -> None:
+        catalogs = [{self._HAIKU_4_5}, {self._HAIKU_4_5, self._HAIKU_5_5}]
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(
+                harness, "_omp_bedrock_catalog", side_effect=catalogs
+            ):
+                harness._require_omp_bedrock_model(
+                    self._bedrock_config(), {}, Path(tmp)
+                )
+            self.assertTrue((Path(tmp) / "models.yml").is_file())
+
+    def test_require_model_raises_when_registered_id_is_still_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(
+                harness, "_omp_bedrock_catalog", return_value={self._HAIKU_4_5}
+            ):
+                with self.assertRaisesRegex(RuntimeError, "fuzzy-match"):
+                    harness._require_omp_bedrock_model(
+                        self._bedrock_config(), {}, Path(tmp)
+                    )
+
+    def test_bedrock_model_yml_registers_wire_id_without_credentials(self) -> None:
+        config = _config(
+            agent="omp",
+            provider="bedrock",
+            endpoint=None,
+            model="us.amazon.ergo-1.0",
+            aws_region="us-west-2",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            harness._write_omp_bedrock_model(config, Path(tmp))
+            written = yaml.safe_load((Path(tmp) / "models.yml").read_text())
+        provider = written["providers"][harness.OMP_PROVIDER_BEDROCK]
+        self.assertEqual(
+            (
+                provider["baseUrl"],
+                provider["api"],
+                provider["auth"],
+                "apiKey" in provider,
+                provider["models"][0]["id"],
+                provider["models"][0]["contextWindow"],
+            ),
+            (
+                "https://bedrock-runtime.us-west-2.amazonaws.com",
+                harness.OMP_BEDROCK_API,
+                "none",
+                False,
+                "us.amazon.ergo-1.0",
+                harness.OMP_DEFAULT_CONTEXT_WINDOW,
+            ),
+        )
 
     def test_catalog_parses_model_ids(self) -> None:
         stdout = json.dumps({"models": [{"id": self._HAIKU_5_5}, {"name": "no id"}]})

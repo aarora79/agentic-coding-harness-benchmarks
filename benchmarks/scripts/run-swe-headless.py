@@ -136,6 +136,16 @@ OMP_PROVIDER_BEDROCK = "amazon-bedrock"
 # mismatch is a distinct, non-retryable subtype.
 OMP_CATALOG_TIMEOUT_SECONDS = 60
 OMP_MODEL_MISMATCH_SUBTYPE = "error_model_mismatch"
+# A Bedrock model newer than omp's catalog (Amazon Ergo 1.0 on its release day)
+# is registered as a custom model under omp's own amazon-bedrock provider. omp's
+# models.yml requires a baseUrl and an apiKey for a custom model; "auth: none"
+# waives the key, and omp's bedrock-converse-stream client then signs requests
+# with the ambient AWS credentials as it does for catalog models.
+OMP_BEDROCK_API = "bedrock-converse-stream"
+OMP_BEDROCK_DEFAULT_REGION = "us-east-1"
+# Window for a custom model when context_window is unset; the same default the
+# endpoint path uses. omp sizes its compaction trigger from it.
+OMP_DEFAULT_CONTEXT_WINDOW = 200000
 
 # kiro-cli binary and the parsers for the one-line summary it prints on stderr at
 # the end of a non-interactive run, e.g. "▸ Credits: 0.21 • Time: 17s". kiro-cli
@@ -690,6 +700,53 @@ def _write_omp_config(config: RunnerConfig, agent_dir: Path) -> None:
     )
 
 
+def _write_omp_bedrock_model(
+    config: RunnerConfig,
+    agent_dir: Path,
+) -> None:
+    """Register a Bedrock model missing from omp's catalog in ``models.yml``.
+
+    omp merges a custom model under its built-in ``amazon-bedrock`` provider with
+    the catalog, so the rest of the catalog stays usable and ``omp models`` lists
+    the new id. No credential is written: ``auth: none`` makes omp sign requests
+    with the ambient AWS credentials, as it does for catalog models.
+
+    Args:
+        config: The runner config (model, region, window, output cap).
+        agent_dir: The per-run omp agent dir to write ``models.yml`` into.
+    """
+    wire_id = model_to_wire_id(config.model or "")
+    region = config.resolved_region() or OMP_BEDROCK_DEFAULT_REGION
+    models_yml = {
+        "providers": {
+            OMP_PROVIDER_BEDROCK: {
+                "baseUrl": f"https://bedrock-runtime.{region}.amazonaws.com",
+                "api": OMP_BEDROCK_API,
+                "auth": "none",
+                "models": [
+                    {
+                        "id": wire_id,
+                        "name": f"Amazon Bedrock: {wire_id}",
+                        "contextWindow": config.context_window
+                        or OMP_DEFAULT_CONTEXT_WINDOW,
+                        "maxTokens": config.max_output_tokens,
+                        "cost": {
+                            "input": 0,
+                            "output": 0,
+                            "cacheRead": 0,
+                            "cacheWrite": 0,
+                        },
+                    }
+                ],
+            }
+        }
+    }
+    agent_dir.mkdir(parents=True, exist_ok=True)
+    (agent_dir / "models.yml").write_text(
+        yaml.safe_dump(models_yml, sort_keys=False), encoding="utf-8"
+    )
+
+
 def _build_omp_env(config: RunnerConfig, agent_dir: Path) -> dict[str, str]:
     """Build the environment for the omp subprocess.
 
@@ -814,15 +871,24 @@ def _omp_bedrock_catalog(env: dict[str, str]) -> set[str]:
     return {m["id"] for m in models if isinstance(m, dict) and m.get("id")}
 
 
-def _require_omp_bedrock_model(config: RunnerConfig, env: dict[str, str]) -> None:
+def _require_omp_bedrock_model(
+    config: RunnerConfig,
+    env: dict[str, str],
+    agent_dir: Path | None = None,
+) -> None:
     """Fail unless omp, in ``env``'s agent dir, lists the exact Bedrock model id.
 
     Call this before every omp Bedrock task: listing the catalog also warms it,
     without which a fresh agent dir fuzzy-matches ids the bundled snapshot lacks.
+    When ``agent_dir`` is given and the catalog lacks the id (a model released
+    after this omp build), the id is registered there as a custom model and the
+    catalog is checked again, so omp still never fuzzy-matches.
 
     Args:
         config: The runner config (model).
         env: The omp subprocess environment for this task's agent dir.
+        agent_dir: The agent dir ``env`` points omp at. None means do not
+            register a missing id.
 
     Raises:
         RuntimeError: If the catalog cannot be read or lacks the model id.
@@ -830,6 +896,16 @@ def _require_omp_bedrock_model(config: RunnerConfig, env: dict[str, str]) -> Non
     wire_id = model_to_wire_id(config.model or "")
     if wire_id in _omp_bedrock_catalog(env):
         return
+    if agent_dir is not None:
+        logger.warning(
+            "omp's Amazon Bedrock catalog does not list '%s'; registering it as a "
+            "custom model in %s/models.yml",
+            wire_id,
+            agent_dir,
+        )
+        _write_omp_bedrock_model(config, agent_dir)
+        if wire_id in _omp_bedrock_catalog(env):
+            return
     raise RuntimeError(
         f"omp's Amazon Bedrock catalog does not list '{wire_id}', so "
         f"'--model {OMP_PROVIDER_BEDROCK}/{wire_id}' would fuzzy-match a different "
@@ -3434,7 +3510,8 @@ def _run_task(
             if config.is_bedrock:
                 # Warm this task's catalog and prove the exact id is in it; a
                 # fresh agent dir otherwise fuzzy-matches (see _omp_bedrock_catalog).
-                _require_omp_bedrock_model(config, env)
+                # An id newer than the catalog is registered in omp_agent_dir.
+                _require_omp_bedrock_model(config, env, omp_agent_dir)
             omp_cap = (
                 f"max-time {config.agent_max_time_seconds}s"
                 if config.agent_max_time_seconds
@@ -4448,7 +4525,9 @@ def main() -> None:
         try:
             with tempfile.TemporaryDirectory() as agent_dir:
                 _require_omp_bedrock_model(
-                    config, _build_omp_env(config, Path(agent_dir))
+                    config,
+                    _build_omp_env(config, Path(agent_dir)),
+                    Path(agent_dir),
                 )
         except RuntimeError as exc:
             logger.error("%s", exc)
