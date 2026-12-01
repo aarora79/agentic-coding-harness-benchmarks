@@ -1,0 +1,64 @@
+{
+  "task": "fix-reserved-groups-var-in-service-account-script",
+  "model": "us.amazon.ergo-1.0",
+  "scores": {
+    "github_issue": {
+      "completeness": 23,
+      "correctness": 22,
+      "specificity": 24,
+      "risk_awareness": 22,
+      "total": 91,
+      "notes": "The issue accurately identifies the fatal `GROUPS` assignment in `verify_setup()` and supplies concrete, testable acceptance criteria. Repository inspection confirmed `set -e`, the four cited assignments, and Bash 5.1 returning status 1 for the assignment. Its largest weakness is scope expansion: repository history for issue #1570 fixes only `setup-agent-service-account.sh`, while the additional scripts and exact-match changes are genuine but not established by an independent task statement. The claimed live Keycloak outcomes were not independently verifiable here."
+    },
+    "lld": {
+      "completeness": 23,
+      "correctness": 20,
+      "specificity": 24,
+      "risk_awareness": 22,
+      "total": 89,
+      "notes": "The design is unusually well grounded in the four real functions and correctly specifies separate local declaration, assignment, and exact line matching. The cited line locations, 91 `*.sh` files, absence of ShellCheck configuration, and four reserved-variable assignments all match the repository. Its main factual gap is downstream integration: `generate-agent-token.sh` neither accepts `--agent-id`/`--save` nor consumes the generated filename as described, and the bootstrap script does not call `list-groups`. Live Keycloak 26 behavior and the claimed cross-shell results remain unverified."
+    },
+    "review": {
+      "completeness": 21,
+      "correctness": 20,
+      "specificity": 21,
+      "risk_awareness": 20,
+      "total": 82,
+      "notes": "The review finds two concrete design improvements, replacing `echo` with `printf` and making Bash 3.2 verification mandatory, and records their resolution. Its ShellCheck and exact-match observations agree with the source, and `.pre-commit-config.yaml` indeed has only `bash -n`, not ShellCheck. The largest omission is failure to challenge the LLD's incorrect `generate-agent-token.sh` integration assumptions or the broader scope relative to the repository's actual #1570 fix. The asserted sweep of every Bash-shebang file is not demonstrated by the submitted evidence."
+    },
+    "testing": {
+      "completeness": 22,
+      "correctness": 13,
+      "specificity": 22,
+      "risk_awareness": 20,
+      "total": 77,
+      "notes": "The plan provides concrete stub responses, exit-status assertions, negative membership cases, exact-match regressions, both CLI copies, and a Bash-version matrix. Several commands are invalid against the repository: `generate-agent-token.sh --agent-id e2e-agent --save` rejects both flags, and the unqualified `--help` and no-argument tests encounter the script's earlier password check. The rollback and UX sections also wrongly expect the old log to stop before `Verifying setup...`, although that line is printed before the failing assignment at line 404. The tests were explicitly not executed, and this environment lacked `jq` and ShellCheck for independent execution."
+    },
+    "implementation": {
+      "completeness": 18,
+      "correctness": 11,
+      "specificity": 22,
+      "risk_awareness": 17,
+      "total": 68,
+      "notes": "The intended code changes are technically sound and match the real symbols: the renamed locals avoid Bash's reserved array, while `grep -Fxq --` fixes substring and regex false positives. The agent, M2M, and CLI diffs each pass isolated `git apply --check`, and their surrounding source matches tag `1.27.1`. However, the submitted Terraform hunk is malformed: its `@@ -123,13 +123,14 @@` header requires two trailing context lines that are absent, so the complete patch is rejected as corrupt and cannot be applied. This directly contradicts the summary's claim that `git apply --check` succeeded, and no executable verification was performed."
+    }
+  },
+  "task_score": 81.4,
+  "verdict": "The design work is strong and repository-specific, but the implementation artifact is not mergeable because its final diff hunk is corrupt, compounded by several non-executable testing commands.",
+  "judge": {
+    "model": "openai.gpt-5.6-sol",
+    "provider": "codex-exec",
+    "repo_grounded": true,
+    "evaluated_at": "2026-12-01T23:09:27.896014Z",
+    "repo_ref": "1.27.1",
+    "reasoning_effort": "high",
+    "token_usage": {
+      "input_tokens": 621400,
+      "cached_input_tokens": 542335,
+      "cache_write_input_tokens": 79045,
+      "output_tokens": 14443,
+      "reasoning_output_tokens": 6136
+    },
+    "duration_ms": 171936
+  }
+}

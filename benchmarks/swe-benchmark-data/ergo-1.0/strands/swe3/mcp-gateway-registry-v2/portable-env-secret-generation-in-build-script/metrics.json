@@ -1,0 +1,153 @@
+{
+  "task": "portable-env-secret-generation-in-build-script",
+  "repo": "https://github.com/agentic-community/mcp-gateway-registry",
+  "ref": "1.27.1",
+  "complexity": "trivial",
+  "tags": [
+    "bash",
+    "portability",
+    "macos",
+    "secrets",
+    "setup",
+    "fixed-in-1.28.0"
+  ],
+  "model": "us.amazon.ergo-1.0",
+  "model_slug": "ergo-1.0",
+  "agent": "strands",
+  "skill": "swe3",
+  "provider": "bedrock",
+  "endpoint": null,
+  "aws_region": "us-east-1",
+  "serving": {
+    "instance_type": "t3.medium",
+    "tensor_parallel_size": null,
+    "precision": null,
+    "context_window": null
+  },
+  "artifacts_produced": 6,
+  "artifacts_expected": 6,
+  "generation_tokens_per_sec": 207.5,
+  "token_accounting_warning": null,
+  "prompt_token_reconciliation": null,
+  "metrics": {
+    "note": "Headline metrics as reported by the model API (claude -p); there is no vLLM server for this provider, so no server-side cache telemetry.",
+    "input_tokens": 208,
+    "output_tokens": 93143,
+    "cache_read_tokens": 4697243,
+    "cache_write_tokens": 145587,
+    "total_tokens": 4936181,
+    "total_cost_usd": null,
+    "latency_seconds": 448.8,
+    "num_turns": 52,
+    "generation_tokens_per_sec": 207.5,
+    "sources": {
+      "input_tokens": "strands_api.usage.input",
+      "output_tokens": "strands_api.usage.output",
+      "cache_read_tokens": "strands_api.usage.cache_read_input_tokens",
+      "cache_write_tokens": "strands_api.usage.cache_creation_input_tokens",
+      "total_tokens": "total tokens processed once each (issue #136): input + output, plus cache_read + cache_write ONLY when the cache is additive (not a partition of input). An agent with disjoint counts declares that instead of being detected (issue #183).",
+      "total_cost_usd": "null (self-hosted: no per-token bill; cost is hardware-derived)",
+      "latency_seconds": "harness wall-clock (or strands_api.duration_ms)",
+      "num_turns": "strands_api.num_turns",
+      "generation_tokens_per_sec": "derived: output_tokens / latency_seconds"
+    }
+  },
+  "input_tokens": 208,
+  "output_tokens": 93143,
+  "latency_seconds": 448.8,
+  "num_turns": 52,
+  "total_cost_usd": null,
+  "is_error": false,
+  "result_subtype": "success",
+  "cache_read_tokens": 4697243,
+  "cache_creation_tokens": 145587,
+  "run_started_at": "2026-12-01T22:31:04.370018Z",
+  "run_ended_at": "2026-12-01T22:38:33.149037Z",
+  "metrics_that_matter": {
+    "note": "Headline metrics as reported by the model API (claude -p); there is no vLLM server for this provider, so no server-side cache telemetry.",
+    "input_tokens": 208,
+    "output_tokens": 93143,
+    "cache_read_tokens": 4697243,
+    "cache_write_tokens": 145587,
+    "total_tokens": 4936181,
+    "total_cost_usd": null,
+    "latency_seconds": 448.8,
+    "num_turns": 52,
+    "generation_tokens_per_sec": 207.5,
+    "sources": {
+      "input_tokens": "strands_api.usage.input",
+      "output_tokens": "strands_api.usage.output",
+      "cache_read_tokens": "strands_api.usage.cache_read_input_tokens",
+      "cache_write_tokens": "strands_api.usage.cache_creation_input_tokens",
+      "total_tokens": "total tokens processed once each (issue #136): input + output, plus cache_read + cache_write ONLY when the cache is additive (not a partition of input). An agent with disjoint counts declares that instead of being detected (issue #183).",
+      "total_cost_usd": "null (self-hosted: no per-token bill; cost is hardware-derived)",
+      "latency_seconds": "harness wall-clock (or strands_api.duration_ms)",
+      "num_turns": "strands_api.num_turns",
+      "generation_tokens_per_sec": "derived: output_tokens / latency_seconds"
+    }
+  },
+  "evaluation": {
+    "task": "portable-env-secret-generation-in-build-script",
+    "model": "us.amazon.ergo-1.0",
+    "scores": {
+      "github_issue": {
+        "completeness": 23,
+        "correctness": 17,
+        "specificity": 23,
+        "risk_awareness": 20,
+        "total": 83,
+        "notes": "The issue precisely inventories the ten fixed-secret edits plus the dynamic metrics edit and supplies testable portability, failure, preservation, and idempotency criteria. Those call sites, secret names, placeholder forms, and the GNU-only commands all exist in build_and_run.sh at tag 1.27.1. Its largest factual weakness is the claim that docker-compose.yml consumes the root .env as an env_file whose first duplicate wins; the file instead uses root-level interpolation while its explicit env_file entries reference extra_env files. No independent task statement was supplied, so the asserted auth-server crash-loop causal chain cannot be fully verified even though the BSD sed failure and silent error masking are established."
+      },
+      "lld": {
+        "completeness": 22,
+        "correctness": 15,
+        "specificity": 23,
+        "risk_awareness": 18,
+        "total": 78,
+        "notes": "The design is unusually well grounded: the baseline commit, eleven sed sites, .env.example lines, handle_error pattern, security-test convention, and .gitignore entry all match the repository. Its main design error is verify_env_assignment's first-assignment premise; with an old non-empty assignment plus an empty one, it removes the empty line, appends a new secret, then aborts while leaving two non-empty assignments. That verifier also includes first_line in handle_error, potentially disclosing an existing secret, while the metrics non-empty guard cannot detect empty openssl output because NEW_TOKEN always contains the mcp_metrics_ prefix. The LLD does thoughtfully document copy-back truncation, residual temp files, concurrency, rollback, and symlink preservation, but its claims of unchanged GNU behavior and no secret-bearing error output are therefore not fully supported."
+      },
+      "review": {
+        "completeness": 20,
+        "correctness": 16,
+        "specificity": 22,
+        "risk_awareness": 18,
+        "total": 76,
+        "notes": "The review finds concrete issues rather than merely approving the design, notably sed's successful no-match behavior, copy-back truncation, interrupted temp-file cleanup, empty generator output, and missing regression coverage. Its recommendations reference real repository details such as set -e, handle_error, tests/security, and the .env.* ignore rule. The largest miss is that every reviewer accepts the unverified first-assignment premise and the proposed verifier even though its error message can print an existing secret and its failure occurs after mutating .env. Cipher's proposed non-empty check also does not protect the prefixed metrics token, so the final statement that all blockers are resolved is overstated."
+      },
+      "testing": {
+        "completeness": 22,
+        "correctness": 16,
+        "specificity": 22,
+        "risk_awareness": 18,
+        "total": 78,
+        "notes": "The plan provides concrete fixtures and oracles for both placeholder forms, unrelated-line preservation, BSD emulation, sed failure, CRLF no-match, metrics tokens, idempotency, and unchanged logs. The pytest command and tests/security placement agree with the repository, and the function-extraction harness targets the submitted helper names. Its largest weakness is that several checks reproduce snippets instead of exercising the complete shipped generation path, while the static tests can pass on matching text without proving call order or behavior and never test the ineffective prefixed metrics guard. The hard-coded /tmp repository path is not established by the submission, the rollback test destructively overwrites build_and_run.sh, and the planned macOS deployment result remains unverified because no runtime tests were executed."
+      },
+      "implementation": {
+        "completeness": 20,
+        "correctness": 16,
+        "specificity": 21,
+        "risk_awareness": 16,
+        "total": 73,
+        "notes": "The unified diff matches the exact 1.27.1 source contexts and converts all ten fixed-secret sed calls plus the dynamic metrics call while preserving existing generation commands and logs. The temp-file helper is GNU/BSD compatible for the intended paths, preserves the target inode and symlink, fails through handle_error on sed or copy errors, and the added test follows the repository's static security-test style. The largest defect is verify_env_assignment: it can log a pre-existing secret and, on a duplicate non-empty edge case, aborts only after appending another secret, leaving persistent duplicate state. The metrics guard accepts mcp_metrics_ when openssl successfully emits nothing, the tests do not execute helper behavior, and no runtime verification was supplied despite the summary's otherwise accurate description."
+      }
+    },
+    "task_score": 77.6,
+    "verdict": "The submission is repository-specific and largely implements the portability fix, but its first-assignment postcondition introduces duplicate-state and secret-disclosure risks that the design, review, and tests fail to resolve.",
+    "judge": {
+      "model": "openai.gpt-5.6-sol",
+      "provider": "codex-exec",
+      "repo_grounded": true,
+      "evaluated_at": "2026-12-01T23:34:26.915624Z",
+      "repo_ref": "1.27.1",
+      "reasoning_effort": "high",
+      "token_usage": {
+        "input_tokens": 658470,
+        "cached_input_tokens": 573533,
+        "cache_write_input_tokens": 84917,
+        "output_tokens": 9389,
+        "reasoning_output_tokens": 5132
+      },
+      "duration_ms": 145371
+    }
+  }
+}

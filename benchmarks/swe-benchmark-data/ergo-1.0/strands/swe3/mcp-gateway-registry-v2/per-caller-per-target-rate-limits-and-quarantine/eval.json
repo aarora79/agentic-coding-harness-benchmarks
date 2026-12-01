@@ -1,0 +1,64 @@
+{
+  "task": "per-caller-per-target-rate-limits-and-quarantine",
+  "model": "us.amazon.ergo-1.0",
+  "scores": {
+    "github_issue": {
+      "completeness": 23,
+      "correctness": 20,
+      "specificity": 23,
+      "risk_awareness": 21,
+      "total": 87,
+      "notes": "The issue provides unusually concrete behavior, exclusions, failure policy, response semantics, and testable acceptance criteria across API, CLI, UI, and enforcement. Repository evidence confirms the existing `RateLimitDefinition`, `RateLimiter.check()`, membership collections, `/validate` hook, floor validation, and nginx throttle-marker contract it describes. Its largest deficiency is unresolved interface and integrity risk: it specifies `PUT /api/rate-limit-quarantine` while the LLD and patch implement only `PUT /api/rate-limit-quarantine/{kind}`, and it does not address concurrent member updates or composite-key encoding. No independent task statement was supplied, so the asserted operator demand and intended compatibility surface cannot be verified beyond the task identifier and repository."
+    },
+    "lld": {
+      "completeness": 22,
+      "correctness": 17,
+      "specificity": 23,
+      "risk_awareness": 19,
+      "total": 81,
+      "notes": "The LLD is strongly grounded in real files including `registry/rate_limiting/limiter.py`, `registry/api/rate_limit_routes.py`, `auth_server/server.py`, and the existing repository/cache classes, and it commits to concrete data flow and failure semantics. Its strongest decisions are the control-plane `enforce_gates` split, admin-independent quarantine, stale-if-error policy, floor exemption, and nginx-compatible plain-403 behavior. The counter design `ct:<target_type>:<identity>:<target_name>:<window>` neither distinguishes user and client namespaces nor escapes colon-bearing components, permitting distinct caller-target pairs to share a counter; it also leaves quarantine reads without the counter backend's hard timeout and uses non-atomic read-modify-write add/remove flows. The proposed auth-server seeding location is also incorrect for this repository because `server.py` supplies a custom `lifespan` but the design adds another deprecated `@app.on_event(\"startup\")` handler rather than placing seeding in that lifespan."
+    },
+    "review": {
+      "completeness": 20,
+      "correctness": 16,
+      "specificity": 22,
+      "risk_awareness": 18,
+      "total": 76,
+      "notes": "The review surfaces real, high-value concerns about control-plane throttling, floor applicability, cache latency, admin bypass, response headers, and backward-compatible defaults, with actionable resolutions. Those concerns align with verified repository behavior in `_enforce_rate_limit`, `_validate_caller_floor`, the 30-second repositories, and nginx's `@forbidden_error`. It incorrectly claims unit tests assert distinct MCP-versus-A2A counters, but the submitted test file only checks three `mcp_server` keys, and it declares auth-server seeding resolved despite placing it outside the app's custom lifespan. It also misses material security and operational defects such as invalid typed quarantine references being accepted, lost updates in UI/client replacement flows, ambiguous composite keys, and unbounded quarantine-store latency."
+    },
+    "testing": {
+      "completeness": 20,
+      "correctness": 14,
+      "specificity": 22,
+      "risk_awareness": 18,
+      "total": 74,
+      "notes": "The plan is broad and concrete, covering isolation, floors, admin behavior, control-plane access, restart persistence, store failure, deployment surfaces, rollback, metrics, CLI, and UI. Most named files and pytest commands exist in the repository, including `tests/unit/rate_limiting/test_limiter.py`, `tests/unit/api/test_rate_limit_routes.py`, and the chart and Terraform paths. The end-to-end oracle is materially wrong: nginx's existing `@forbidden_error` returns `{\"error\": \"Access forbidden\"}` for an unmarked 403, so the proposed client-visible quarantine body cannot appear, and the quota loops use bare GET requests rather than valid MCP traffic with a reliable 200 oracle. The added unit file also omits API-route, auth-hook, stale-cache, cold-cache, timeout, invalid-member, and concurrency tests despite the plan implying those paths are covered; the hard-coded `/tmp/swe-clone-...` diff command is not repository-portable."
+    },
+    "implementation": {
+      "completeness": 18,
+      "correctness": 13,
+      "specificity": 21,
+      "risk_awareness": 14,
+      "total": 66,
+      "notes": "The diff targets real files at the exact submitted `1.27.1` commit and implements the main axis, repository, limiter, API, CLI, frontend, documentation, metrics, and focused unit-test surfaces rather than stopping at models. Normal-path caller-target isolation and early admin-independent quarantine are internally consistent with the surrounding `_Gate`, membership, MongoDB, and nginx conventions. The largest defects are security-relevant: quarantine reads have no timeout on the auth hot path, the UI can replace existing members with an incomplete list when loading fails, client add/remove operations are race-prone read-modify-write updates, and member validation accepts unknown prefixes that can create silently inert kill switches. Composite keys also conflate user/client identities and unescaped components, auth-server seeding is attached to an event handler bypassed by the custom lifespan, and the new tests do not exercise these risks; because no standalone `patch.diff` file exists in the checkout, the claimed clean `git apply --check` could not be independently rerun."
+    }
+  },
+  "task_score": 76.8,
+  "verdict": "The submission is unusually detailed and largely repository-grounded, but the implementation is not production-ready because key construction, quarantine mutation, validation, timeout, and startup-lifecycle defects undermine a security-critical kill switch.",
+  "judge": {
+    "model": "openai.gpt-5.6-sol",
+    "provider": "codex-exec",
+    "repo_grounded": true,
+    "evaluated_at": "2026-12-01T23:32:01.481151Z",
+    "repo_ref": "1.27.1",
+    "reasoning_effort": "high",
+    "token_usage": {
+      "input_tokens": 1061946,
+      "cached_input_tokens": 947108,
+      "cache_write_input_tokens": 114816,
+      "output_tokens": 10405,
+      "reasoning_output_tokens": 6155
+    },
+    "duration_ms": 138800
+  }
+}

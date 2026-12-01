@@ -33,6 +33,7 @@ import re
 import shutil
 import subprocess  # nosec B404 - used with list args, no shell, hardcoded command
 import sys
+import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -125,6 +126,16 @@ PI_PROVIDER_BEDROCK = "amazon-bedrock"
 # diverge without a silent coupling.
 OMP_PROVIDER_VLLM = "vllm"
 OMP_PROVIDER_BEDROCK = "amazon-bedrock"
+# omp's --model is a FUZZY match: a Bedrock id missing from the catalog omp has
+# loaded silently resolves to the nearest one it knows (omp 18.1.15 sent every
+# us.anthropic.claude-haiku-5-5 request to Haiku 4.5). In a fresh agent dir
+# `omp -p` sees only the snapshot bundled in the binary; `omp models` fetches the
+# full catalog and caches it in that dir. So each Bedrock task first lists the
+# catalog in its own agent dir (which both warms it and proves the exact id is
+# there), and every task checks the model each assistant message names. A
+# mismatch is a distinct, non-retryable subtype.
+OMP_CATALOG_TIMEOUT_SECONDS = 60
+OMP_MODEL_MISMATCH_SUBTYPE = "error_model_mismatch"
 
 # kiro-cli binary and the parsers for the one-line summary it prints on stderr at
 # the end of a non-interactive run, e.g. "▸ Credits: 0.21 • Time: 17s". kiro-cli
@@ -323,11 +334,11 @@ def _build_prompt(
         f"repo: {clone_path} problem: {task.id} model: {model} "
         f'tag: {ref} artifacts_dir: {artifacts_dir} answers: "{answers.strip()}"'
     )
-    if agent in ("pi", "kiro", "omp", "strands"):
+    if agent in ("pi", "kiro", "omp", "strands", "strands-harness"):
         # None of pi, kiro, omp or strands has slash commands; name the skill in
-        # prose and hand it the payload. (pi loads SKILL.md via --skill and strands
-        # via its AgentSkills plugin; kiro and omp have no --skill flag, so their
-        # _build_*_cmd inlines the SKILL.md content ahead of this prompt.)
+        # prose and hand it the payload. (pi loads SKILL.md via --skill; kiro and
+        # omp have no --skill flag, so their _build_*_cmd inlines the SKILL.md
+        # content ahead of this prompt, and the strands runner does the same.)
         invocation = f"Use the {skill} skill to complete this task. {payload}"
     else:
         invocation = f"/{skill} {payload}"
@@ -756,11 +767,128 @@ def _build_omp_cmd(config: RunnerConfig, prompt: str) -> list[str]:
     return [*cmd, "--", full_prompt]
 
 
+def _omp_bedrock_catalog(env: dict[str, str]) -> set[str]:
+    """List omp's Amazon Bedrock model ids, caching the catalog in the agent dir.
+
+    Runs ``omp models amazon-bedrock --json`` with ``env`` (which pins
+    ``PI_CODING_AGENT_DIR``). Besides returning the ids, this writes the fetched
+    catalog into that dir's ``models.db``, so a following ``omp -p`` there resolves
+    ids the bundled snapshot lacks (see ``OMP_CATALOG_TIMEOUT_SECONDS``).
+
+    Args:
+        env: Environment for the subprocess, as built by ``_build_omp_env``.
+
+    Returns:
+        The set of model ids omp lists under its ``amazon-bedrock`` provider.
+
+    Raises:
+        RuntimeError: If omp is missing, fails, times out, or prints bad JSON.
+    """
+    cmd = ["omp", "models", OMP_PROVIDER_BEDROCK, "--json"]
+    try:
+        proc = subprocess.run(  # nosec B603 B607 - hardcoded command, list args
+            cmd,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=OMP_CATALOG_TIMEOUT_SECONDS,
+            stdin=subprocess.DEVNULL,
+        )
+        catalog = json.loads(proc.stdout)
+    except FileNotFoundError as exc:
+        raise RuntimeError("omp CLI not found on PATH; see docs/omp-setup.md") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(
+            f"'{' '.join(cmd)}' timed out after {OMP_CATALOG_TIMEOUT_SECONDS}s"
+        ) from exc
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError(
+            f"'{' '.join(cmd)}' failed (exit {exc.returncode}): {exc.stderr[:500]}"
+        ) from exc
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"'{' '.join(cmd)}' printed invalid JSON: {exc}") from exc
+    models = catalog.get("models") if isinstance(catalog, dict) else None
+    if not isinstance(models, list):
+        raise RuntimeError(f"'{' '.join(cmd)}' printed no 'models' list")
+    return {m["id"] for m in models if isinstance(m, dict) and m.get("id")}
+
+
+def _require_omp_bedrock_model(config: RunnerConfig, env: dict[str, str]) -> None:
+    """Fail unless omp, in ``env``'s agent dir, lists the exact Bedrock model id.
+
+    Call this before every omp Bedrock task: listing the catalog also warms it,
+    without which a fresh agent dir fuzzy-matches ids the bundled snapshot lacks.
+
+    Args:
+        config: The runner config (model).
+        env: The omp subprocess environment for this task's agent dir.
+
+    Raises:
+        RuntimeError: If the catalog cannot be read or lacks the model id.
+    """
+    wire_id = model_to_wire_id(config.model or "")
+    if wire_id in _omp_bedrock_catalog(env):
+        return
+    raise RuntimeError(
+        f"omp's Amazon Bedrock catalog does not list '{wire_id}', so "
+        f"'--model {OMP_PROVIDER_BEDROCK}/{wire_id}' would fuzzy-match a different "
+        "model. Upgrade omp ('omp update'), confirm with "
+        f"'omp models find {wire_id}', and check the id against "
+        "'aws bedrock list-inference-profiles'."
+    )
+
+
+def _omp_models_used(events: list[dict[str, Any]]) -> list[str]:
+    """Return the sorted model ids named by the assistant messages in an omp stream.
+
+    Args:
+        events: The parsed JSON-lines events omp emitted.
+
+    Returns:
+        Every distinct ``message.model`` on an assistant ``message_end`` event.
+    """
+    models: set[str] = set()
+    for event in events:
+        if event.get("type") != "message_end":
+            continue
+        message = event.get("message") or {}
+        if message.get("role") == "assistant" and message.get("model"):
+            models.add(message["model"])
+    return sorted(models)
+
+
+def _flag_omp_model_mismatch(
+    result: dict[str, Any],
+    expected_model: str,
+    models_used: list[str],
+) -> None:
+    """Mark ``result`` failed when omp answered with a model other than requested.
+
+    Args:
+        result: The normalized result dict, updated in place.
+        expected_model: The model id the harness asked omp for.
+        models_used: The model ids the stream's assistant messages named.
+    """
+    unexpected = [m for m in models_used if m != expected_model]
+    if not unexpected:
+        return
+    message = (
+        f"omp answered with {unexpected} instead of the requested "
+        f"'{expected_model}': its --model fuzzy-matched a different model"
+    )
+    logger.error(message)
+    result["is_error"] = True
+    result["subtype"] = OMP_MODEL_MISMATCH_SUBTYPE
+    result["result"] = message
+
+
 def _run_omp(
     cmd: list[str],
     env: dict[str, str],
     timeout: int,
     stream_log: Path | None = None,
+    expected_model: str | None = None,
 ) -> dict[str, Any]:
     """Run ``omp -p --mode json`` and normalize its events to a result dict.
 
@@ -782,9 +910,13 @@ def _run_omp(
             ``capture_output`` only yields once the process exits -- so this is
             the only way to watch a run in flight (``tail -f`` it). omp's own
             ``~/.omp/logs`` carries lifecycle debug lines, not the event stream.
+        expected_model: The model id omp was asked for. When set, a stream whose
+            assistant messages name any other model marks the result failed with
+            ``OMP_MODEL_MISMATCH_SUBTYPE``.
 
     Returns:
-        The claude-shaped result dict (see ``_pi_result_from_events``).
+        The claude-shaped result dict (see ``_pi_result_from_events``), plus
+        ``models_used``: the model ids the assistant messages named.
 
     Raises:
         RuntimeError: If omp times out, emits no output, or emits no agent_end.
@@ -844,6 +976,9 @@ def _run_omp(
         )
     result = _pi_result_from_events(events, elapsed)
     result["_elapsed_seconds"] = round(elapsed, 1)
+    result["models_used"] = _omp_models_used(events)
+    if expected_model:
+        _flag_omp_model_mismatch(result, expected_model, result["models_used"])
     return result
 
 
@@ -1283,6 +1418,10 @@ def _metrics_from_result(
     # cost is auditable back to what the CLI actually charged.
     if result.get("kiro_credits") is not None:
         metrics["kiro_credits"] = result["kiro_credits"]
+    # agent=omp only: the model ids omp actually answered with, so a fuzzy-matched
+    # substitute is visible in the committed metrics (see _flag_omp_model_mismatch).
+    if result.get("models_used"):
+        metrics["models_used"] = result["models_used"]
     # Capture the error message so failures are diagnosable from metrics.json
     # without re-running the task by hand.
     if is_error:
@@ -2405,20 +2544,28 @@ def _run_codex(
 # must be installed in this venv (`uv sync --group strands`).
 STRANDS_RUNNER = Path(__file__).resolve().parent / "strands_agent_runner.py"
 STRANDS_SDK_MODULE = "strands"
+# agent=strands-harness also needs the Strands team's harness package.
+STRANDS_HARNESS_MODULE = "strands_harness"
 STRANDS_API_KEY_ENV = "STRANDS_API_KEY"
 
 
-def _require_strands_sdk() -> None:
-    """Fail fast when agent=strands is chosen but the SDK is not installed.
+def _require_strands_sdk(harness: bool = False) -> None:
+    """Fail fast when a Strands agent is chosen but its packages are missing.
+
+    Args:
+        harness: True for agent=strands-harness, which also needs the
+            ``strands_harness`` package.
 
     Raises:
-        RuntimeError: If the ``strands`` package cannot be imported.
+        RuntimeError: If ``strands`` (or ``strands_harness``) cannot be imported.
     """
     import importlib.util
 
-    if importlib.util.find_spec(STRANDS_SDK_MODULE) is None:
+    modules = [STRANDS_SDK_MODULE] + ([STRANDS_HARNESS_MODULE] if harness else [])
+    if any(importlib.util.find_spec(m) is None for m in modules):
         raise RuntimeError(
-            "agent=strands needs the Strands Agents SDK in the harness venv. "
+            f"agent={'strands-harness' if harness else 'strands'} needs "
+            f"{' and '.join(modules)} in the harness venv. "
             "From benchmarks/, run `uv sync --group strands`, then start the "
             "harness with `uv run --group strands scripts/run-swe-headless.py`."
         )
@@ -2455,9 +2602,9 @@ def _build_strands_env(config: RunnerConfig) -> dict[str, str]:
 def _build_strands_cmd(config: RunnerConfig, prompt: str) -> list[str]:
     """Assemble the argument vector that starts the Strands runner.
 
-    The runner loads the SKILL.md through the Strands AgentSkills plugin, so the
-    prompt names the skill in prose (see ``_build_prompt``) and the skill's
-    directory travels as ``--skill-dir``. The executable is this interpreter and
+    The runner reads SKILL.md from ``--skill-dir`` and puts it ahead of the
+    prompt, worded as ``_build_omp_cmd`` does for omp (issue #201); the prompt
+    names the skill in prose (see ``_build_prompt``). The executable is this interpreter and
     the script path is fixed; config values are separate list elements, never
     interpolated into a shell string.
 
@@ -2488,6 +2635,8 @@ def _build_strands_cmd(config: RunnerConfig, prompt: str) -> list[str]:
         cmd += ["--endpoint", config.endpoint or ""]
     if config.context_window > 0:
         cmd += ["--context-window", str(config.context_window)]
+    if config.is_strands_harness:
+        cmd.append("--harness")
     cmd += ["--prompt", prompt]
     return cmd
 
@@ -2538,9 +2687,14 @@ def _strands_result_from_events(
     usage = {
         "input_tokens": input_tokens,
         "output_tokens": int(raw.get("outputTokens", 0) or 0),
-        "cache_read_input_tokens": cache_read,
-        "cache_creation_input_tokens": cache_write,
     }
+    # vLLM reports no cached_tokens unless started with
+    # --enable-prompt-tokens-details. Leave the keys out rather than record a 0
+    # nobody measured, so _summary_metrics falls back to vLLM's Prometheus
+    # counter, as it does for omp (issue #200).
+    if not endpoint_usage or cache_read or cache_write:
+        usage["cache_read_input_tokens"] = cache_read
+        usage["cache_creation_input_tokens"] = cache_write
     cost = (
         _bedrock_cost_usd(
             model,
@@ -2987,6 +3141,23 @@ def _summary_metrics(
         cache_write = None
         cache_write_src = "unavailable (backend reports no cache-write signal)"
 
+    # An agent declared disjoint (codex, strands) has its totals summed as
+    # input + output + cache_read + cache_write everywhere downstream. When its
+    # cache count came from vLLM rather than its own API, its input_tokens is
+    # still the whole prompt, so move the cached part out of input and count no
+    # separate cache write: the uncached prefill IS the remaining input. Without
+    # this the totals would count the cached prompt twice (issue #200). A run
+    # with no input count of its own (a codex run that died before its first
+    # turn) keeps the old shape, since there is no whole prompt to split.
+    input_tokens = metrics.get("input_tokens")
+    input_from_vllm = False
+    vllm_cache = cache_read_src.startswith("vllm_prometheus")
+    if vllm_cache and input_tokens and cache_partition_for_agent(agent) is False:
+        input_tokens = max((input_tokens or 0) - (cache_read or 0), 0)
+        input_from_vllm = True
+        cache_write = 0
+        cache_write_src = "0: the uncached prompt tokens are already input_tokens"
+
     note = (
         "Headline metrics resolved to the best available source for each; see "
         "'sources'. Values drawn from vllm_prometheus carry its single-tenant, "
@@ -3009,7 +3180,7 @@ def _summary_metrics(
     # rate its fresh input equals its cache sum and the detector would drop the
     # whole cache read. total_cost_usd is the agent's own metered bill (null for
     # a self-hosted model, which has no per-token price).
-    inp = metrics.get("input_tokens") or 0
+    inp = input_tokens or 0
     out = metrics.get("output_tokens") or 0
     total_tokens = compute_total_tokens_processed(
         inp,
@@ -3026,7 +3197,7 @@ def _summary_metrics(
     )
     summary = {
         "note": note,
-        "input_tokens": metrics.get("input_tokens"),
+        "input_tokens": input_tokens,
         "output_tokens": metrics.get("output_tokens"),
         "cache_read_tokens": cache_read,
         "cache_write_tokens": cache_write,
@@ -3037,7 +3208,11 @@ def _summary_metrics(
         "generation_tokens_per_sec": generation_tokens_per_sec,
     }
     sources = {
-        "input_tokens": f"{token_src}.input",
+        "input_tokens": (
+            f"{token_src}.input minus {cache_read_src} (fresh prompt tokens)"
+            if input_from_vllm
+            else f"{token_src}.input"
+        ),
         "output_tokens": f"{token_src}.output",
         "cache_read_tokens": cache_read_src,
         "cache_write_tokens": cache_write_src,
@@ -3256,6 +3431,10 @@ def _run_task(
                 _write_omp_config(config, omp_agent_dir)
             cmd = _build_omp_cmd(config, prompt)
             env = _build_omp_env(config, omp_agent_dir)
+            if config.is_bedrock:
+                # Warm this task's catalog and prove the exact id is in it; a
+                # fresh agent dir otherwise fuzzy-matches (see _omp_bedrock_catalog).
+                _require_omp_bedrock_model(config, env)
             omp_cap = (
                 f"max-time {config.agent_max_time_seconds}s"
                 if config.agent_max_time_seconds
@@ -3296,9 +3475,10 @@ def _run_task(
             cmd = _build_strands_cmd(config, prompt)
             env = _build_strands_env(config)
             logger.info(
-                "  %s Running strands runner %s (agent=strands, no turn cap)...",
+                "  %s Running strands runner %s (agent=%s, no turn cap)...",
                 label,
                 run_kind,
+                config.agent,
             )
         else:
             cmd = _build_claude_cmd(
@@ -3347,6 +3527,11 @@ def _run_task(
                     config.timeout_seconds,
                     stream_log=_artifact_dir(config, dataset, task)
                     / "omp-stream.jsonl",
+                    expected_model=(
+                        model_to_wire_id(config.model or "")
+                        if config.is_bedrock
+                        else config.model
+                    ),
                 )
             elif config.is_kiro:
                 # kiro-cli streams ANSI text and prints a Credits/Time summary on
@@ -3552,7 +3737,8 @@ def _summary_is_retryable(summary: dict[str, Any]) -> bool:
     A task is retried only when it failed for a TRANSIENT reason. It is NOT
     retried when it simply exhausted its turn budget: another attempt at the
     same ``max_turns`` will hit the same wall, so the fix is a larger budget,
-    not a retry.
+    not a retry. Nor is it retried when every artifact is already on disk:
+    the retry clears them first, so it could only lose finished work.
 
     Turn exhaustion is identified by claude -p's result subtype
     ``error_max_turns``, or, defensively, by a run that used up (near) all of its
@@ -3569,8 +3755,16 @@ def _summary_is_retryable(summary: dict[str, Any]) -> bool:
     """
     if summary.get("ok"):
         return False
+    # Every artifact is on disk, so the work is done even though the agent
+    # reported an error on the way out (omp can end on stopReason "toolUse" right
+    # after its final summary). A retry would delete that finished work first.
+    if summary.get("design_done") and summary.get("patch_done"):
+        return False
     metrics = summary.get("metrics") or {}
     if metrics.get("result_subtype") == "error_max_turns":
+        return False
+    # omp answered with the wrong model: a retry resolves the same id the same way.
+    if metrics.get("result_subtype") == OMP_MODEL_MISMATCH_SUBTYPE:
         return False
     # Defensive fallback: no subtype recorded but the run clearly ran the turn
     # budget dry (e.g. an older claude that omits the subtype). Treat a run that
@@ -4076,7 +4270,8 @@ def _parse_args() -> argparse.Namespace:
         help="Override: coding agent that runs the task ('claude' for Claude "
         "Code, 'pi' for the pi coding agent, 'omp' for oh-my-pi, 'kiro' for "
         "kiro-cli, 'codex' for OpenAI Codex, 'strands' for a Strands Agents "
-        "SDK agent). All support provider=bedrock; "
+        "SDK agent, 'strands-harness' for the Strands create_harness agent). "
+        "All support provider=bedrock; "
         "all except kiro also support provider=endpoint.",
     )
     parser.add_argument(
@@ -4244,7 +4439,17 @@ def main() -> None:
         return
     if config.is_strands:
         try:
-            _require_strands_sdk()
+            _require_strands_sdk(harness=config.is_strands_harness)
+        except RuntimeError as exc:
+            logger.error("%s", exc)
+            sys.exit(1)
+    if config.is_omp and config.is_bedrock:
+        # Fail before the first task rather than once per task (with retries).
+        try:
+            with tempfile.TemporaryDirectory() as agent_dir:
+                _require_omp_bedrock_model(
+                    config, _build_omp_env(config, Path(agent_dir))
+                )
         except RuntimeError as exc:
             logger.error("%s", exc)
             sys.exit(1)

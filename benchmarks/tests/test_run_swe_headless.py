@@ -393,6 +393,17 @@ class SummaryIsRetryableTest(unittest.TestCase):
         }
         self.assertFalse(harness._summary_is_retryable(summary))
 
+    def test_complete_artifacts_with_error_are_not_retried(self) -> None:
+        # omp ended on stopReason "toolUse" after writing all six artifacts; a
+        # retry would clear them first, so the finished work must be kept.
+        summary = {
+            "ok": False,
+            "design_done": True,
+            "patch_done": True,
+            "metrics": {"is_error": True, "result_subtype": "toolUse"},
+        }
+        self.assertFalse(harness._summary_is_retryable(summary))
+
     def test_transient_api_error_is_retried(self) -> None:
         summary = {
             "ok": False,
@@ -1884,6 +1895,58 @@ class CodexTokenTotalsTest(unittest.TestCase):
         self.assertEqual(claude["total_tokens"], 50_000 + 900)
 
 
+class VllmCacheFallbackForDisjointAgentTest(unittest.TestCase):
+    """A disjoint agent whose cache count comes from vLLM (issue #200)."""
+
+    def _summary(self, agent: str) -> dict:
+        # The agent saw a 100,000-token prompt in total; vLLM served 97,000 of
+        # those tokens from its prefix cache.
+        metrics = {"input_tokens": 100_000, "output_tokens": 900}
+        vllm = {
+            "counters": {
+                harness.PROMPT_TOKENS_METRIC: 100_000,
+                harness.PROMPT_TOKENS_CACHED_METRIC: 97_000,
+            },
+            "derived": {},
+        }
+        return harness._summary_metrics(metrics, vllm, 90.0, True, agent=agent)
+
+    def test_cache_read_comes_from_vllm(self) -> None:
+        self.assertEqual(self._summary("strands")["cache_read_tokens"], 97_000)
+
+    def test_input_becomes_the_fresh_prompt_tokens(self) -> None:
+        self.assertEqual(self._summary("strands")["input_tokens"], 3_000)
+
+    def test_total_counts_the_prompt_once(self) -> None:
+        self.assertEqual(self._summary("strands")["total_tokens"], 100_000 + 900)
+
+    def test_run_without_input_count_keeps_the_old_shape(self) -> None:
+        # A codex run that died before its first turn reports no usage at all.
+        vllm = {
+            "counters": {
+                harness.PROMPT_TOKENS_METRIC: 100_000,
+                harness.PROMPT_TOKENS_CACHED_METRIC: 97_000,
+            },
+            "derived": {},
+        }
+        summary = harness._summary_metrics({}, vllm, 0.0, True, agent="codex")
+        self.assertEqual(
+            (summary["cache_write_tokens"], summary["total_tokens"]), (3_000, 100_000)
+        )
+
+    def test_detected_agent_keeps_the_partition_shape(self) -> None:
+        # omp already relied on this fallback; its numbers must not move.
+        summary = self._summary("omp")
+        self.assertEqual(
+            (
+                summary["input_tokens"],
+                summary["cache_write_tokens"],
+                summary["total_tokens"],
+            ),
+            (100_000, 3_000, 100_000 + 900),
+        )
+
+
 class ServerPromptTokenGapTest(unittest.TestCase):
     """Retried requests are server prefill the agent never counted."""
 
@@ -1973,6 +2036,24 @@ class StrandsHarnessTest(unittest.TestCase):
         self.assertEqual(
             (bedrock.harness_slug, endpoint.harness_slug), ("strands", "strands")
         )
+
+    def test_strands_harness_has_its_own_results_folder(self) -> None:
+        config = _config(agent="strands-harness")
+        self.assertEqual(
+            (config.harness_slug, config.is_strands, config.is_strands_harness),
+            ("strands-harness", True, True),
+        )
+
+    def test_strands_harness_cmd_passes_the_harness_flag(self) -> None:
+        cmd = harness._build_strands_cmd(_config(agent="strands-harness"), "P")
+        self.assertIn("--harness", cmd)
+
+    def test_strands_cmd_does_not_pass_the_harness_flag(self) -> None:
+        cmd = harness._build_strands_cmd(_config(agent="strands"), "P")
+        self.assertNotIn("--harness", cmd)
+
+    def test_strands_harness_token_counts_are_disjoint(self) -> None:
+        self.assertEqual(harness.cache_partition_for_agent("strands-harness"), False)
 
     def test_strands_cmd_runs_the_runner_with_this_interpreter(self) -> None:
         cmd = harness._build_strands_cmd(
@@ -2068,6 +2149,20 @@ class StrandsHarnessTest(unittest.TestCase):
         )
         self.assertEqual(result["usage"]["input_tokens"], 0)
 
+    def test_strands_endpoint_without_cache_counts_omits_cache_keys(self) -> None:
+        # vLLM reports no cached_tokens by default; a recorded 0 would block the
+        # Prometheus fallback in _summary_metrics (issue #200).
+        result = harness._strands_result_from_events(
+            [_strands_result_event(5000, 50)], 0, 1.0, endpoint_usage=True
+        )
+        self.assertNotIn("cache_read_input_tokens", result["usage"])
+
+    def test_strands_bedrock_without_cache_keeps_zero_cache_keys(self) -> None:
+        result = harness._strands_result_from_events(
+            [_strands_result_event(5000, 50)], 0, 1.0
+        )
+        self.assertEqual(result["usage"]["cache_read_input_tokens"], 0)
+
     def test_strands_num_turns_is_the_cycle_count(self) -> None:
         result = harness._strands_result_from_events(
             [_strands_result_event(10, 1, cycles=42)], 0, 1.0
@@ -2137,3 +2232,90 @@ class StrandsRunTest(unittest.TestCase):
         self.assertEqual(
             (result["usage"]["input_tokens"], "log line" in logged), (7, True)
         )
+
+
+class OmpModelResolutionTest(unittest.TestCase):
+    """omp fuzzy-matches --model, so the harness must catch a substituted model."""
+
+    _HAIKU_5_5 = "us.anthropic.claude-haiku-5-5"
+    _HAIKU_4_5 = "us.anthropic.claude-haiku-4-5-20251001-v1:0"
+
+    def _bedrock_config(self) -> RunnerConfig:
+        return _config(
+            agent="omp", provider="bedrock", endpoint=None, model=self._HAIKU_5_5
+        )
+
+    def _events(self, *models: str) -> list[dict[str, object]]:
+        events: list[dict[str, object]] = [
+            {"type": "message_end", "message": {"role": "user"}}
+        ]
+        for model in models:
+            events.append(
+                {
+                    "type": "message_end",
+                    "message": {"role": "assistant", "model": model},
+                }
+            )
+        return events
+
+    def test_models_used_lists_assistant_models_once(self) -> None:
+        events = self._events(self._HAIKU_4_5, self._HAIKU_4_5)
+        self.assertEqual(harness._omp_models_used(events), [self._HAIKU_4_5])
+
+    def test_mismatch_marks_result_failed(self) -> None:
+        result: dict[str, object] = {"is_error": False, "subtype": "success"}
+        harness._flag_omp_model_mismatch(result, self._HAIKU_5_5, [self._HAIKU_4_5])
+        self.assertEqual(
+            (result["is_error"], result["subtype"]),
+            (True, harness.OMP_MODEL_MISMATCH_SUBTYPE),
+        )
+
+    def test_matching_model_leaves_result_alone(self) -> None:
+        result: dict[str, object] = {"is_error": False, "subtype": "success"}
+        harness._flag_omp_model_mismatch(result, self._HAIKU_5_5, [self._HAIKU_5_5])
+        self.assertEqual(result, {"is_error": False, "subtype": "success"})
+
+    def test_mismatch_is_not_retried(self) -> None:
+        summary = {
+            "ok": False,
+            "metrics": {"result_subtype": harness.OMP_MODEL_MISMATCH_SUBTYPE},
+        }
+        self.assertFalse(harness._summary_is_retryable(summary))
+
+    def test_metrics_record_models_used(self) -> None:
+        result = {"usage": {}, "models_used": [self._HAIKU_4_5]}
+        metrics = harness._metrics_from_result(result, 1.0)
+        self.assertEqual(metrics["models_used"], [self._HAIKU_4_5])
+
+    def test_require_model_raises_when_catalog_lacks_id(self) -> None:
+        with mock.patch.object(
+            harness, "_omp_bedrock_catalog", return_value={self._HAIKU_4_5}
+        ):
+            with self.assertRaisesRegex(RuntimeError, "fuzzy-match"):
+                harness._require_omp_bedrock_model(self._bedrock_config(), {})
+
+    def test_require_model_passes_when_catalog_lists_id(self) -> None:
+        with mock.patch.object(
+            harness, "_omp_bedrock_catalog", return_value={self._HAIKU_5_5}
+        ):
+            self.assertIsNone(
+                harness._require_omp_bedrock_model(self._bedrock_config(), {})
+            )
+
+    def test_catalog_parses_model_ids(self) -> None:
+        stdout = json.dumps({"models": [{"id": self._HAIKU_5_5}, {"name": "no id"}]})
+        completed = mock.Mock(stdout=stdout)
+        with mock.patch.object(harness.subprocess, "run", return_value=completed):
+            self.assertEqual(harness._omp_bedrock_catalog({}), {self._HAIKU_5_5})
+
+    def test_catalog_without_models_list_raises_runtime_error(self) -> None:
+        completed = mock.Mock(stdout=json.dumps([{"id": self._HAIKU_5_5}]))
+        with mock.patch.object(harness.subprocess, "run", return_value=completed):
+            with self.assertRaisesRegex(RuntimeError, "no 'models' list"):
+                harness._omp_bedrock_catalog({})
+
+    def test_catalog_timeout_raises_runtime_error(self) -> None:
+        timeout = harness.subprocess.TimeoutExpired(cmd="omp", timeout=60)
+        with mock.patch.object(harness.subprocess, "run", side_effect=timeout):
+            with self.assertRaisesRegex(RuntimeError, "timed out"):
+                harness._omp_bedrock_catalog({})

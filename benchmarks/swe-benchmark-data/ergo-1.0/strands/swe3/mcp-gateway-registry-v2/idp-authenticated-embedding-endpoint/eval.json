@@ -1,0 +1,64 @@
+{
+  "task": "idp-authenticated-embedding-endpoint",
+  "model": "us.amazon.ergo-1.0",
+  "scores": {
+    "github_issue": {
+      "completeness": 23,
+      "correctness": 19,
+      "specificity": 23,
+      "risk_awareness": 20,
+      "total": 85,
+      "notes": "The issue provides unusually concrete acceptance criteria, deployment surfaces, compatibility requirements, and explicit exclusions. Its repository claims about LiteLLMClient, FederationAuthManager, config_routes.py, and the embedding factory are supported by the source at ref 1.28.0. Its largest factual error is claiming semantic queries and re-index operations surface HTTP 401 failures: DocumentDBSearchRepository._embed_texts() swallows encoding errors, search falls back to lexical results, and indexing can store an empty embedding while reporting success. No independent task statement was supplied, and the linked external issue could not be verified, so requirement coverage is judged primarily against the task identifier and internally established scope."
+    },
+    "lld": {
+      "completeness": 21,
+      "correctness": 18,
+      "specificity": 23,
+      "risk_awareness": 18,
+      "total": 80,
+      "notes": "The LLD is strongly grounded in real integration points, including registry/embeddings/client.py, Settings.__init__(), CONFIG_GROUPS, the ECS module, and the sole production create_embeddings_client() caller. It makes implementation-ready decisions for token caching, locking, factory validation, secret handling, and deployment mapping. The largest omission is the existing _embedding_unavailable latch: one transient refresh failure during search permanently short-circuits later embedding attempts, while successful indexing does not clear the latch; the design also overlooks that an HTTP EMBEDDINGS_API_BASE exposes the bearer in cleartext. Its sanitized-error claim is incomplete because the proposed exception chaining reaches LiteLLMClient's exc_info=True logger, which can print the original URL, and no executed deployment validation was available."
+    },
+    "review": {
+      "completeness": 22,
+      "correctness": 20,
+      "specificity": 23,
+      "risk_awareness": 20,
+      "total": 85,
+      "notes": "The review finds concrete, consequential defects such as default-public-endpoint token disclosure, Terraform ignore_changes breaking rotation, non-LiteLLM misuse, and unsafe token-endpoint logging. Those findings correspond to real repository behavior in client.py, secrets.tf, and config.py, and most resolutions are reflected in the submitted diff. Its largest miss is accepting the design without examining DocumentDBSearchRepository's permanent availability latch or requiring TLS for the embedding API base that receives the bearer. It also declares endpoint logging resolved although chained httpx exceptions can still expose the raw query-bearing URL through the existing exc_info=True wrapper."
+    },
+    "testing": {
+      "completeness": 21,
+      "correctness": 17,
+      "specificity": 23,
+      "risk_awareness": 19,
+      "total": 80,
+      "notes": "The plan covers unit, compatibility, configuration, secret masking, Docker, Terraform, Helm, rollback, and end-to-end scenarios with concrete commands and expected values. The named pytest files, /api/config/full, /api/search/semantic, admin re-index routes, and CLI commands exist in the repository. The principal oracle is defective: SemanticSearchResponse always defaults search_mode to hybrid even after lexical fallback, and re-index can report success after writing an empty embedding, so the mock endpoint can reject authentication while the proposed E2E checks still pass. It also uses the unsupported /var/log/registry/app.log path instead of the repository's registry.log locations and omits transient-refresh recovery and chained-error log-leak tests; none of the commands were executed."
+    },
+    "implementation": {
+      "completeness": 22,
+      "correctness": 18,
+      "specificity": 23,
+      "risk_awareness": 17,
+      "total": 80,
+      "notes": "The embedded diff implements the principal flow end to end: a locked token cache, per-call LiteLLM api_key injection, startup validation, masking, deployment wiring, documentation, and focused unit tests, while preserving the static path. Target symbols and contexts match commit 75a39fb347778c4654a2a81ad7e7b0baf9280b2b, including LiteLLMClient.encode(), Settings.__init__(), the search repository factory call, Helm templates, and Terraform resources. The largest defect is integration with _embedding_unavailable: a transient IdP refresh error during search disables future embedding attempts until restart, contradicting the long-running recovery goal; additionally, HTTP API bases remain allowed and chained httpx failures can leak an unsanitized endpoint query through exc_info=True. The summary truthfully states that tests were not run, and because patch.diff was not present as a workspace file, its git apply --check claim could only be assessed by matching the embedded diff contexts."
+    }
+  },
+  "task_score": 82.0,
+  "verdict": "This is a strong, repository-grounded submission, but it misses the existing permanent embedding-unavailable latch and weak failure oracles, allowing a transient IdP refresh failure to disable semantic embeddings until restart without reliable detection.",
+  "judge": {
+    "model": "openai.gpt-5.6-sol",
+    "provider": "codex-exec",
+    "repo_grounded": true,
+    "evaluated_at": "2026-12-01T23:16:00.783085Z",
+    "repo_ref": "1.28.0",
+    "reasoning_effort": "high",
+    "token_usage": {
+      "input_tokens": 1504031,
+      "cached_input_tokens": 1363340,
+      "cache_write_input_tokens": 140665,
+      "output_tokens": 12719,
+      "reasoning_output_tokens": 7378
+    },
+    "duration_ms": 185899
+  }
+}

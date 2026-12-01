@@ -3,7 +3,7 @@
 <p align="center">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT--0-yellow.svg" alt="License: MIT-0"></a>
 <a href="https://docs.aws.amazon.com/bedrock/latest/userguide/models-endpoint-availability.html"><img src="https://img.shields.io/badge/Amazon-Bedrock-blue" alt="Bedrock"></a>
-<a href="./"><img src="https://img.shields.io/badge/Models-45%20from%2011%20providers-orange" alt="Models: 45"></a>
+<a href="docs/results-index.md"><img src="https://img.shields.io/badge/Models%20benchmarked-28%20from%2011%20providers-orange" alt="Models benchmarked: 28 from 11 providers"></a>
 </p>
 
 <p align="center">
@@ -57,15 +57,15 @@ One command per model. The `/benchmark` skill runs the pre-flight checks, the ha
 /benchmark provider=bedrock model=claude-opus-5 dataset=dataset/mcp-gateway-registry-v2.yaml agent=omp
 ```
 
-`agent` names the coding agent that drives the task and defaults to `claude`. Five harnesses are supported: `claude` (Claude Code), `pi`, `omp` (oh-my-pi), `kiro` (kiro-cli) and `codex` (OpenAI Codex, `codex exec --json`). The run charted below used `omp` on the `/swe3` skill, which is the default skill. The same flow runs headless from [`run-e2e-benchmark.sh`](benchmarks/scripts/run-e2e-benchmark.sh) (`--provider bedrock|litellm|vllm --model ... --dataset ... --agent claude|pi|omp|kiro|codex --skill swe2|swe3`). Repeat across your model list, then the generators plot the frontier.
+`agent` names the coding agent that drives the task and defaults to `claude`. Six harnesses are supported: `claude` (Claude Code), `pi`, `omp` (oh-my-pi), `kiro` (kiro-cli), `codex` (OpenAI Codex, `codex exec --json`) and `strands` (an agent built on the [Strands Agents](https://strandsagents.com) SDK). The run charted below used `omp` on the `/swe3` skill, which is the default skill. The same flow runs headless from [`run-e2e-benchmark.sh`](benchmarks/scripts/run-e2e-benchmark.sh) (`--provider bedrock|litellm|vllm --model ... --dataset ... --agent claude|pi|omp|kiro|codex|strands --skill swe2|swe3`). Repeat across your model list, then the generators plot the frontier.
 
 ![Cost vs. quality Pareto frontier, omp harness on /swe3](docs/images/cost-quality-omp-swe3.png)
 
-On ours, 18 models over 21 tasks: `claude-opus-5` scores highest at **82.83** for **$11.95** a task, `glm-5.3` lands 2.7 points behind it at $7.04, and `kimi-k3` a further point back but cheaper at **79.17 for $4.33**. The cheapest model above 78 is `qwen3.8-27b`, which scores **78.48 at $1.47** and beats `claude-sonnet-5` (76.97, $4.67) at under a third of the cost.
+On ours, 23 models over 21 tasks: `claude-opus-5` scores highest at **82.83** for **$11.95** a task, and `claude-opus-5-5` lands 1.7 points behind it at **81.16 for $4.44**, under two fifths of the price. `claude-sonnet-5-5` scores **79.49 for $2.62**, and the cheapest model above 78 is `qwen3.8-27b` at **78.48 for $1.47**. At the bottom of the price range, `claude-haiku-5-5` scores **72.69 for $0.14** a task, though it did not finish one of the 21 tasks.
 
 ## Step 2 — Developers install the skill
 
-Five files copied into a skills directory. The skill imports nothing and needs no build step. Run this from the root of the repository you want it in, and it lands in `.claude/skills/swe-router`:
+Seven files copied into a skills directory. The skill needs `python3` 3.8 or later on PATH, with no packages and no build step; the installer refuses to run without it. Run this from the root of the repository you want it in, and it lands in `.claude/skills/swe-router`:
 
 ```bash
 curl -sL https://raw.githubusercontent.com/aarora79/agentic-coding-harness-benchmarks/main/vend/swe-router/install.sh | bash
@@ -77,9 +77,9 @@ To install it once for every repository instead, send it to your home directory:
 curl -sL https://raw.githubusercontent.com/aarora79/agentic-coding-harness-benchmarks/main/vend/swe-router/install.sh | bash -s -- --dir ~/.claude/skills
 ```
 
-Re-run either command to upgrade; your edited `allowed-models.txt` is kept.
+Re-run either command to upgrade; your edited `allowed-models.txt` and `routing-policy.json` are kept.
 
-`swe-router` engages on its own before a substantial task. It sets a quality floor from what happens if the change is wrong, classifies how hard the task is, and takes the cheapest model that clears that floor at that tier. **Edit `allowed-models.txt`.** The skill treats every name in it as a model the developer can select, so listing one your team cannot reach costs them the cheaper option.
+`swe-router` engages on its own before a substantial task. Your assistant's model answers six rubric questions about the task: four set its difficulty bucket (easy, moderate, hard or very hard), and two set the quality a model must reach, from what happens if the change is wrong. The skill then takes the cheapest permitted model whose benchmark score on tasks in that bucket clears the bar, skipping any model that failed a benchmark task there. [How it works](docs/swe-router-how-it-works.md). **Edit `allowed-models.txt`.** The skill treats every name in it as a model the developer can select, so listing one your team cannot reach costs them the cheaper option.
 
 Install notes, the file-by-file breakdown and the measured results: **[vend/swe-router/README.md](vend/swe-router/README.md)**.
 
@@ -89,9 +89,9 @@ Install notes, the file-by-file breakdown and the measured results: **[vend/swe-
 
 ### Results
 
-18 models over 21 tasks. Each task comes from a closed issue in a real repository, pinned to the release before the fix shipped, so the defect is present in the tree the agent clones. An independent judge scores every run 0-100, and the tasks split across four complexity tiers. Earlier runs on other harnesses and datasets stay published as background. They use different task sets, so their scores do not merge into the headline table.
+23 models over 21 tasks. Each task comes from a closed issue in a real repository, pinned to the release before the fix shipped, so the defect is present in the tree the agent clones. An independent judge scores every run 0-100, and the tasks split across four complexity tiers. Earlier runs on other harnesses and datasets stay published as background. They use different task sets, so their scores do not merge into the headline table.
 
-**[All results](docs/results-index.md)** · [Headline run (omp, /swe3, v2)](docs/harness-omp-swe3.md) · [Which model for which task?](docs/model-selection-by-complexity.md) · [Cost per task methodology](docs/cost-per-task-methodology.md) · [v1 dataset](docs/results-swe3.md) · [/swe2 multi-agent](docs/results-swe2.md) · [Cross-harness comparison](docs/agentic-coding-swe-comparison-swe3.md)
+**[All results](docs/results-index.md)** · [Headline run (omp, /swe3, v2)](docs/harness-omp-swe3.md) · [Strands harness](docs/harness-strands-swe3.md) · [Which model for which task?](docs/model-selection-by-complexity.md) · [Cost per task methodology](docs/cost-per-task-methodology.md) · [v1 dataset](docs/results-swe3.md) · [/swe2 multi-agent](docs/results-swe2.md) · [Cross-harness comparison](docs/agentic-coding-swe-comparison-swe3.md)
 
 ### Does routing pay for itself?
 
@@ -146,8 +146,11 @@ Where to read more, by topic:
 | [.claude/skills/setup-machine/SKILL.md](.claude/skills/setup-machine/SKILL.md) | **Start here on a new machine.** What `/setup-machine` inspects and installs, why each component is needed, where the vLLM venv lands on a small root disk, and what it deliberately does not do. |
 | [.claude/skills/onboard-benchmark/SKILL.md](.claude/skills/onboard-benchmark/SKILL.md) | **Start here to benchmark your own code.** The `/onboard-benchmark` skill walks the first run on your own infrastructure: confirming one machine reaches both your model endpoint and your code host, picking the harness your gateway's API shape can drive, proving the agent and the judge with a real call, credentials for private and enterprise-hosted repositories, authoring a dataset from your closed issues, and one scored smoke task. |
 | [docs/results-swe3.md](docs/results-swe3.md) / [docs/results-swe2.md](docs/results-swe2.md) | Full benchmark results per skill: task-by-task tables, per-model leaderboard, cost/quality frontier, hardware, and what the data says. |
-| [.claude/skills/swe-router/SKILL.md](.claude/skills/swe-router/SKILL.md) | The `/swe-router` skill: how it sets a quality floor from the consequence of a change being wrong, picks the tier table to read it against, and selects the cheapest model that clears it. Advisory -- it recommends and stops. |
-| [docs/swe-router-judged-inputs.md](docs/swe-router-judged-inputs.md) | What `omp` + `claude-opus-5` judged each of the 21 v2 tasks to need: floor, tier, the reasoning, and how much those moved across three identical runs. |
+| [.claude/skills/swe-router/SKILL.md](.claude/skills/swe-router/SKILL.md) | The `/swe-router` skill: it answers the six questions in `rubric.md` about the task, and `route.py` turns the answers into a difficulty bucket and a required quality, then picks the cheapest permitted model that clears it in that bucket. Advisory -- it recommends and stops. |
+| [docs/swe-router-how-it-works.md](docs/swe-router-how-it-works.md) | How `swe-router` picks a model, in three stages with diagrams: classify the benchmark tasks with the rubric, benchmark the models, route a developer's task. Also as [HTML](docs/swe-router-how-it-works.html). |
+| [docs/swe-router-rubric-scores.md](docs/swe-router-rubric-scores.md) | The rubric scores file behind the skill's columns: what it holds, how it is made, when it changes, and why the skill never reads it. Also as [HTML](docs/swe-router-rubric-scores.html). |
+| [docs/swe-router-rubric-evaluation.md](docs/swe-router-rubric-evaluation.md) / [docs/results-cli-cli-v1.md](docs/results-cli-cli-v1.md) | The evidence for the rubric: replays against the previous skill on v2, and a zero-shot check on a second repository (cli/cli, in Go). |
+| [docs/swe-router-judged-inputs.md](docs/swe-router-judged-inputs.md) | Before the rubric (skill 0.1): what `omp` + `claude-opus-5` judged each of the 21 v2 tasks to need: floor, tier, the reasoning, and how much those moved across three identical runs. |
 | [docs/swe-router-evaluation-judged.md](docs/swe-router-evaluation-judged.md) | Whether routing on those judgments beats running one model on everything: per-task picks joined to the measured runs, with cost and quality deltas. |
 | [docs/vision.md](docs/vision.md) | The north star: a cost-aware harness that routes each task (and each phase) to the right model on the frontier -- frontier / workhorse / budget -- switching automatically. |
 | [benchmarks/README.md](benchmarks/README.md) | The benchmark harness landing page: the three hosting paths, how a run works, and how to reproduce the results above. |
@@ -158,6 +161,8 @@ Where to read more, by topic:
 | [benchmarks/docs/path-self-hosted-vllm.md](benchmarks/docs/path-self-hosted-vllm.md) | Path 3 setup: self-hosting a model on vLLM and pointing the harness at it. |
 | [docs/kiro-cli-setup.md](docs/kiro-cli-setup.md) | The kiro-cli harness: install, sign-in, headless use, the Bedrock-managed-only constraint, and how its Kiro-credit spend is calculated. Results: [harness-kiro-cli-swe3.md](docs/harness-kiro-cli-swe3.md). |
 | [docs/codex-setup.md](docs/codex-setup.md) | The codex harness: installing it, wiring it to Amazon Bedrock, the Responses-API constraint that decides which models it can reach, and a table of its known failure modes. |
+| [docs/strands-setup.md](docs/strands-setup.md) | The Strands harness: installing the optional SDK group, how the runner builds the agent, and the five places it departs from Strands as it ships to finish long tasks on a vLLM endpoint. Results: [harness-strands-swe3.md](docs/harness-strands-swe3.md). |
+| [docs/strands-harness.md](docs/strands-harness.md) | `--agent strands-harness`, the Strands team's `create_harness()` agent: how it differs from the hand-built Strands agent, how to run it, and its results against omp. |
 | [docs/faq/](docs/faq/) | FAQ, one file per question. Wiring each harness to a model, tested on real endpoints: [codex](docs/faq/wiring-codex-to-models.md), [omp](docs/faq/wiring-omp-to-models.md), [Claude Code](docs/faq/wiring-claude-code-to-models.md) -- an open-weight model on Bedrock, one you serve on vLLM, or a model on Bedrock directly. |
 | [benchmarks/docs/end-to-end-self-hosted-run.md](benchmarks/docs/end-to-end-self-hosted-run.md) | The full manual run-book for an end-to-end self-hosted benchmark. |
 | [self-hosted/vllm/README.md](self-hosted/vllm/README.md) | Standing up a vLLM server: install, tensor parallelism, tool-call parsers, and the serving-config reference. |

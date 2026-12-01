@@ -64,6 +64,8 @@ HARNESS_LABELS = {
     # omp's own name is oh-my-pi; "omp" is the binary. Spell both out so the
     # generated page names the project a reader can go and find.
     "omp": "oh-my-pi (omp)",
+    "strands": "Strands Agents",
+    "strands-harness": "Strands harness (create_harness)",
 }
 
 # Harnesses with an install/configuration page in docs/. Linked from the report
@@ -71,6 +73,8 @@ HARNESS_LABELS = {
 HARNESS_SETUP_DOCS = {
     "omp": ("omp setup", "omp-setup.md"),
     "kiro-cli": ("kiro-cli setup", "kiro-cli-setup.md"),
+    "strands": ("Strands setup", "strands-setup.md"),
+    "strands-harness": ("Strands setup", "strands-setup.md"),
 }
 
 # Short per-harness code that (with the skill) suffixes chart filenames
@@ -268,6 +272,11 @@ def _row_cost(row: dict[str, Any]) -> tuple[str, str]:
     # Self-hosted: price the tokens processed at the throughput-derived blended rate.
     rate = _blended_rate(row.get("model", ""))
     total_tokens = row.get("total_tokens") or 0
+    metered_cost = row.get("metered_cost")
+    if rate is None and metered_cost:
+        # An endpoint run with no throughput sweep that still reports a bill
+        # is a Bedrock model reached through the LiteLLM proxy (Path 2).
+        return (f"${metered_cost:.2f}", "metered (Bedrock)")
     if rate is None or not total_tokens:
         return ("--", "hardware-derived")
     cost_per_token, instance = rate

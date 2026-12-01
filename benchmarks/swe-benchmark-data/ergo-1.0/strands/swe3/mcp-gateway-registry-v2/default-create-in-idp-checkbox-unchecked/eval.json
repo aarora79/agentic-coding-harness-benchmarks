@@ -1,0 +1,64 @@
+{
+  "task": "default-create-in-idp-checkbox-unchecked",
+  "model": "us.amazon.ergo-1.0",
+  "scores": {
+    "github_issue": {
+      "completeness": 19,
+      "correctness": 21,
+      "specificity": 23,
+      "risk_awareness": 17,
+      "total": 80,
+      "notes": "The issue gives concrete, testable behavior for initial state, reset, payload serialization, omitted API flags, and explicit opt-in. Its claims match `IAMGroups.tsx`, `management_create_group`, and the existing backend tests at v1.0.21. The largest gap is lifecycle scope: `management_list_groups` reads only the IdP, so default-created local groups disappear from the UI after refetch, and the repository's eventual #916 fix also changed other group-create defaults and client documentation that this issue excludes. Because no independent task statement was supplied, the required breadth beyond the checkbox remains partly unverifiable."
+    },
+    "lld": {
+      "completeness": 18,
+      "correctness": 20,
+      "specificity": 23,
+      "risk_awareness": 14,
+      "total": 75,
+      "notes": "The LLD is unusually well grounded in real symbols such as `_buildScopeJson`, `resetForm`, `GroupCreateRequest`, and `management_create_group`, and its proposed edits fit those implementations. It correctly identifies that the state value drives both the checkbox and payload and that existing IdP-path tests rely on the old fallback. Its major omission is end-to-end management of local-only groups: the baseline list route returns only `iam.list_groups()`, while update still calls `iam.update_group`, risks later addressed by the repository's #946 changes. The asserted release behavior and test viability were not executed, and the lack of an independent task statement leaves the intended endpoint scope uncertain."
+    },
+    "review": {
+      "completeness": 19,
+      "correctness": 20,
+      "specificity": 22,
+      "risk_awareness": 14,
+      "total": 75,
+      "notes": "The review catches two real defects in an earlier plan: a checkbox-only test would not protect payload construction, and existing IdP tests must explicitly send `create_in_idp: true`. Those findings map directly to `_buildScopeJson` and the omitted-payload cases in `tests/unit/api/test_management_routes.py`, and the boolean-coercion concern is also accurate. However, every reviewer misses that local-only groups are absent from the management list and that editing their description still invokes the IdP, despite those being direct consequences of making local-only the default. Claims about the release pipeline and deployed bundle regeneration were not independently verified by execution."
+    },
+    "testing": {
+      "completeness": 20,
+      "correctness": 21,
+      "specificity": 23,
+      "risk_awareness": 15,
+      "total": 79,
+      "notes": "The plan provides valid repository paths, focused Jest and pytest commands, concrete request bodies, and meaningful oracles for omitted, false, and true values. The named pytest class exists, the frontend uses React Scripts and jest-dom, and the proposed component assertions would fail if the checkbox or submitted payload regressed. The largest gap is that neither automated nor manual coverage verifies that a default-created local group remains visible and editable after `refetch`, so the plan can pass while the normal UI workflow is broken. Deployment and IdP smoke-test outcomes are necessarily unverified because the plan explicitly records that nothing was executed."
+    },
+    "implementation": {
+      "completeness": 18,
+      "correctness": 19,
+      "specificity": 22,
+      "risk_awareness": 14,
+      "total": 73,
+      "notes": "The embedded patch targets real files and matching line contexts, changes initialization, reset, template, and backend fallback consistently, and adds plausible component and handler regression tests. It implements its stated management-form design, including accessible labeling and explicit opt-in preservation, but omits the other endpoint defaults and `api/registry_client.py` documentation changed by the repository's eventual #916 fix. More materially, after successful default creation `handleCreate` refetches a list sourced only from the IdP, so the new local group disappears, while later description updates still call the IdP; the summary's claim of no functional gaps therefore overstates the result. The tests were not executed, although the summary discloses that fact, and no separate `patch.diff` file was available beyond the embedded diff."
+    }
+  },
+  "task_score": 76.4,
+  "verdict": "The submission is concrete and largely correct for the checkbox and management-create path, but it misses the downstream visibility and management behavior of local-only groups and under-scopes the repository-wide default change.",
+  "judge": {
+    "model": "openai.gpt-5.6-sol",
+    "provider": "codex-exec",
+    "repo_grounded": true,
+    "evaluated_at": "2026-12-01T23:04:30.606096Z",
+    "repo_ref": "v1.0.21",
+    "reasoning_effort": "high",
+    "token_usage": {
+      "input_tokens": 621252,
+      "cached_input_tokens": 538482,
+      "cache_write_input_tokens": 82750,
+      "output_tokens": 10279,
+      "reasoning_output_tokens": 5005
+    },
+    "duration_ms": 134920
+  }
+}

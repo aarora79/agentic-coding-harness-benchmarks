@@ -1,0 +1,1361 @@
+{
+  "model": "us.amazon.ergo-1.0",
+  "model_slug": "ergo-1.0",
+  "agent": "strands",
+  "skill": "swe3",
+  "scope": "mcp-gateway-registry-v2",
+  "provider": "bedrock",
+  "ref": null,
+  "refs": [
+    "1.23.0",
+    "1.24.3",
+    "1.24.7",
+    "1.25.0",
+    "1.27.1",
+    "1.28.0",
+    "v1.0.18",
+    "v1.0.19",
+    "v1.0.20",
+    "v1.0.21"
+  ],
+  "serving": {
+    "instance_type": "t3.medium",
+    "tensor_parallel_size": null,
+    "precision": null,
+    "context_window": null
+  },
+  "judge": {
+    "model": "openai.gpt-5.6-sol",
+    "provider": "codex-exec",
+    "repo_grounded": true,
+    "evaluated_at": "2026-12-01T22:52:16.044556Z",
+    "repo_ref": "1.23.0",
+    "reasoning_effort": "high",
+    "token_usage": {
+      "input_tokens": 1439622,
+      "cached_input_tokens": 1244803,
+      "cache_write_input_tokens": 194801,
+      "output_tokens": 9319,
+      "reasoning_output_tokens": 4860
+    },
+    "duration_ms": 122287
+  },
+  "num_tasks": 21,
+  "num_scored": 19,
+  "num_failed": 2,
+  "failed_tasks": [
+    "cli-custom-egress-oauth-provider-flags",
+    "consistent-csrf-across-toggle-endpoints"
+  ],
+  "mean_task_score_excl_failed": 77.75,
+  "mean_cost_usd_excl_failed": 0.0,
+  "tasks": [
+    {
+      "task": "honor-cloud-provider-override-in-ui",
+      "complexity": "low",
+      "ref": "1.24.7",
+      "artifacts_produced": 6,
+      "artifacts_expected": 6,
+      "num_turns": 45,
+      "input_tokens": 180,
+      "output_tokens": 49947,
+      "total_tokens": 3211835,
+      "latency_seconds": 264.7,
+      "total_cost_usd": null,
+      "result_subtype": "success",
+      "task_score": 92.4,
+      "cache_read_tokens": 3046531,
+      "cache_write_tokens": 115177,
+      "prefix_cache_hit_rate": null,
+      "generation_tokens_per_sec": 188.7,
+      "kv_cache_usage": null,
+      "agent_invocations": 1,
+      "topped_up_artifacts": [],
+      "eval_scores": {
+        "github_issue": {
+          "completeness": 24,
+          "correctness": 24,
+          "specificity": 24,
+          "risk_awareness": 22,
+          "total": 94,
+          "notes": "The issue precisely defines the divergent resolver paths, explicit precedence, backward-compatible case, non-goals, and testable acceptance criteria. Repository inspection confirmed the endpoint calls `_detect_cloud_provider_with_method()`, telemetry payload builders call `_resolve_cloud()`, `.env.example` sets `AWS_REGION=us-east-1`, and `UptimeDisplay.tsx` renders both returned fields. It also acknowledges cache isolation and metric effects, though authentication and the newly introduced hint-repository read receive less explicit acceptance coverage. No independent task statement was supplied, so intended scope is inferred from the task identifier, repository state, and the matching upstream fix history."
+        },
+        "lld": {
+          "completeness": 23,
+          "correctness": 22,
+          "specificity": 24,
+          "risk_awareness": 23,
+          "total": 92,
+          "notes": "The LLD is implementation-ready, naming the handler, resolver, cache behavior, response contract, tests, rollout, and observability trade-off with unusually concrete guidance. The key paths and line-level claims match the 1.24.7 source, including `_resolve_cloud()`, `_invalidate_hint_cache()`, the frontend consumer, configuration wiring, and deployment surfaces. Its main factual defect is calling the existing banner handler `get_cloud_provider_banner_state`; the actual symbol in `registry/api/registry_routes.py` is `get_banner_state`, and its one-read-per-minute claim is not strict under concurrent cache misses because the hint cache has no lock. These are limited peripheral errors rather than flaws in the selected design."
+        },
+        "review": {
+          "completeness": 23,
+          "correctness": 23,
+          "specificity": 23,
+          "risk_awareness": 23,
+          "total": 92,
+          "notes": "The review identifies real, consequential defects in an earlier test design: testing `_resolve_cloud()` alone would not prove endpoint wiring, and the process-wide detection cache could invalidate the fallback oracle. Those findings are actionable and the submitted patch implements the stated resolutions by calling the handler, clearing caches, stubbing the hint lookup, and updating the stale docstring. The security and operational observations also agree with the source, including retained `nginx_proxied_auth`, fail-silent repository lookup, and per-call logging on explicit resolution. Its largest limitation is that it misses the LLD's incorrect banner-handler symbol and does not insist on a positive HTTP-level route test, although neither omission undermines its verdict."
+        },
+        "testing": {
+          "completeness": 23,
+          "correctness": 20,
+          "specificity": 24,
+          "risk_awareness": 22,
+          "total": 89,
+          "notes": "The plan supplies concrete setup, actions, and exact oracles for override-set, override-unset, invalid-value, authentication, response-shape, UI, operator-hint, and rollback behavior. The named pytest tests and endpoint paths exist, and the expected `on_premises/explicit` and `aws/env` results follow directly from the verified resolver and cascade code. The largest defect is that some deployment commands are not executable from the stated clean-checkout prerequisites: the stack chart has file dependencies but no vendored `charts/` directory or `Chart.lock`, so `helm dependency build` is required before `helm template`, while the Terraform root also requires password variables or a prepared tfvars file. Manual removal of an existing registry-card hint is left unspecified, but the core unit and HTTP checks remain strong and regression-focused."
+        },
+        "implementation": {
+          "completeness": 24,
+          "correctness": 24,
+          "specificity": 24,
+          "risk_awareness": 23,
+          "total": 95,
+          "notes": "The patch implements the design end to end: the real handler imports and awaits `_resolve_cloud()`, preserves the response shape and auth signature, updates its contract, and adds focused set/unset regression tests. The exact submitted diff passed `git apply --check` against commit `dbaa153487a878317ceadae7a63cc18ad3ff1593` at tag `1.24.7`; all target symbols, imports, and surrounding contexts exist, including the pre-existing `AsyncMock` and `patch` imports. The tests correctly isolate both caches, settings, hint lookup, logging, and `AWS_REGION`, and the implementation matches the repository's existing private-helper import convention. Remaining coverage risk is limited to no positive HTTP-level or operator-hint test in the patch, and the summary truthfully states that tests were not executed; no material design deviation was found."
+        }
+      },
+      "is_error": false,
+      "failed": false
+    },
+    {
+      "task": "hide-register-button-on-virtual-and-skills-tabs",
+      "complexity": "trivial",
+      "ref": "v1.0.18",
+      "artifacts_produced": 6,
+      "artifacts_expected": 6,
+      "num_turns": 24,
+      "input_tokens": 96,
+      "output_tokens": 25462,
+      "total_tokens": 1084717,
+      "latency_seconds": 177.1,
+      "total_cost_usd": null,
+      "result_subtype": "success",
+      "task_score": 89.8,
+      "cache_read_tokens": 992245,
+      "cache_write_tokens": 66914,
+      "prefix_cache_hit_rate": null,
+      "generation_tokens_per_sec": 143.8,
+      "kv_cache_usage": null,
+      "agent_invocations": 1,
+      "topped_up_artifacts": [],
+      "eval_scores": {
+        "github_issue": {
+          "completeness": 24,
+          "correctness": 23,
+          "specificity": 24,
+          "risk_awareness": 22,
+          "total": 93,
+          "notes": "The issue precisely scopes the two affected tabs, preserves the other tab behaviors, and supplies directly testable acceptance criteria and non-goals. Dashboard.tsx confirms the existing outer `viewFilter !== 'discover'` condition, the `/servers/register` navigation, and the separate Add Skill and Add Virtual Server controls. Its largest factual defect is saying Add Virtual Server opens the form directly; the button navigates to `/settings/virtual-mcp/servers`, where VirtualServerList initially presents a list and a separate Create Virtual Server control. No independent task statement was supplied, but the task identifier and repository commit d235fa08 support the stated visibility requirement."
+        },
+        "lld": {
+          "completeness": 24,
+          "correctness": 23,
+          "specificity": 25,
+          "risk_awareness": 23,
+          "total": 95,
+          "notes": "The LLD identifies the exact state union, enclosing header block, handler, route, tab-specific actions, and single-file change, leaving no major implementation decision unresolved. The named symbols and approximate locations match Dashboard.tsx, RegisterPage.tsx, and App.tsx, and the proposed boolean condition matches the repository's later fix. Its main inaccuracy inherits the claim that the virtual-tab action directly reaches a creation flow, although the actual destination first renders VirtualServerList. It appropriately discusses future-tab behavior, DOM removal, feature flags, rollback, and preserving the outer header block; only product intent beyond the task title and repository history remains independently unverifiable."
+        },
+        "review": {
+          "completeness": 21,
+          "correctness": 22,
+          "specificity": 22,
+          "risk_awareness": 21,
+          "total": 86,
+          "notes": "The review usefully identifies the negative-list maintenance risk, the deliberate External Registries behavior, and the distinction between visibility and authorization. Those concerns are grounded in the real `viewFilter` union and RegisterPage permission checks, and the recommended condition is behaviorally correct. Its largest weakness is that `APPROVED WITH CHANGES` requires no changes and it misses the LLD's inaccurate description of the Add Virtual Server flow. The assertion that all destination APIs retain server-side authorization was not demonstrated by the specific frontend evidence cited, although the patch itself does not alter those APIs."
+        },
+        "testing": {
+          "completeness": 21,
+          "correctness": 17,
+          "specificity": 23,
+          "risk_awareness": 20,
+          "total": 81,
+          "notes": "The primary Playwright specification gives concrete accessible-role selectors and strong oracles for every tab, DOM absence, retained controls, and `/servers/register` navigation. Its imports, tab labels, search placeholder, loginAsAdmin helper, and Chromium project agree with the repository. The proposed cross-tab E2E is invalid because clicking Add Virtual Server leaves Dashboard for Settings, after which `openTab(page, 'Agent Skills')` cannot find a dashboard tab; the modal also is not closed before the later tab transition. Deployment guidance also claims the shown command can override the target URL even though playwright.config.ts hardcodes `http://localhost` and the command supplies no override; execution was explicitly not performed."
+        },
+        "implementation": {
+          "completeness": 23,
+          "correctness": 25,
+          "specificity": 24,
+          "risk_awareness": 22,
+          "total": 94,
+          "notes": "The patch applies cleanly to v1.0.18 and implements the requested behavior by wrapping only the header Register button while preserving search, counts, refresh, navigation, and all tab-body actions. Its behavior matches the repository's later upstream fix in commit d235fa08, including retaining the button on servers, agents, and external tabs. The main limitation is that no regression test is included, despite an existing Playwright harness and the detailed proposed test plan; the added comment is also slightly imprecise because the button remains on External Registries as well as server and agent tabs. The summary otherwise accurately reports the one-file scope and unexecuted tests, while its claimed reverse-check against a separate edited worktree cannot be verified from the submitted baseline."
+        }
+      },
+      "is_error": false,
+      "failed": false
+    },
+    {
+      "task": "index-demo-videos-in-one-page",
+      "complexity": "trivial",
+      "ref": "1.24.3",
+      "artifacts_produced": 6,
+      "artifacts_expected": 6,
+      "num_turns": 34,
+      "input_tokens": 136,
+      "output_tokens": 40214,
+      "total_tokens": 1981447,
+      "latency_seconds": 219.8,
+      "total_cost_usd": null,
+      "result_subtype": "success",
+      "task_score": 89.4,
+      "cache_read_tokens": 1861625,
+      "cache_write_tokens": 79472,
+      "prefix_cache_hit_rate": null,
+      "generation_tokens_per_sec": 183.0,
+      "kv_cache_usage": null,
+      "agent_invocations": 1,
+      "topped_up_artifacts": [],
+      "eval_scores": {
+        "github_issue": {
+          "completeness": 23,
+          "correctness": 18,
+          "specificity": 23,
+          "risk_awareness": 21,
+          "total": 85,
+          "notes": "The issue defines a narrow documentation change with testable acceptance criteria, explicit non-goals, and additive-only boundaries. Repository scanning confirms 13 distinct URLs, but they comprise nine GitHub attachments, one YouTube URL, and three Vidcast URLs, contradicting the stated count of eleven GitHub attachments and the confusing claim that one recording has two asset IDs. The separate cee25b31 and cee1847d criteria correctly address a real omission risk visible in README.md and docs/dynamic-tool-discovery.md. No independent task statement was supplied, and the external issue and labels could not be verified."
+        },
+        "lld": {
+          "completeness": 24,
+          "correctness": 23,
+          "specificity": 24,
+          "risk_awareness": 22,
+          "total": 93,
+          "notes": "The LLD provides an implementation-ready inventory whose 13 URLs, source files, line locations, and relative provenance targets match the repository at tag 1.24.3. Its page schema, four groups, exact README insertion point, host labels, and preservation of query strings leave little design work unresolved and follow table patterns present in docs/index.md. The main gap is that the proposed Last verified date is intended to address link rot without requiring initial playback validation, while omitting MkDocs navigation leaves the README as the sole planned discovery route. External video contents and accessibility could not be verified under the available network restrictions."
+        },
+        "review": {
+          "completeness": 22,
+          "correctness": 22,
+          "specificity": 23,
+          "risk_awareness": 22,
+          "total": 89,
+          "notes": "The review identifies concrete repository-specific risks, including the two similar dynamic-discovery asset IDs, the bare URL at README.md:108, mobile table width, explicit MkDocs navigation, and index drift. Its resolutions materially improve the LLD by requiring host labels, a distinct README line, provenance, and maintenance guidance. It misses the issue's incorrect host-count arithmetic and accepts a Last verified date without demanding evidence that external links were actually played. Claims about Vidcast authentication behavior and external link availability could not be independently verified."
+        },
+        "testing": {
+          "completeness": 22,
+          "correctness": 20,
+          "specificity": 23,
+          "risk_awareness": 22,
+          "total": 87,
+          "notes": "The strongest test compares a repository-derived URL set against the index with a concrete empty-diff oracle; an equivalent scan at d2ee989f produces exactly the asserted 13 URLs. The plan also covers duplicate URLs, both dynamic-discovery assets, provenance targets, additive compatibility, changed-file scope, rendering, and representative playback. Its hard-coded REPO path does not exist in the judged checkout, git add -A unnecessarily mutates staging, and the README adjacency and grouping requirements rely on visual inspection rather than executable assertions. The BASE_SHA is correct, but the optional uv run mkdocs serve command omits the project's docs extra and no strict MkDocs build check is specified."
+        },
+        "implementation": {
+          "completeness": 24,
+          "correctness": 23,
+          "specificity": 24,
+          "risk_awareness": 22,
+          "total": 93,
+          "notes": "The patch implements the design end to end: all 13 repository URLs appear once, the similar dynamic-discovery recordings are separate, four requested groups are present, and every provenance path resolves in the baseline tree. The README hunk matches the exact f7686fe baseline blob and adds a prominent link without changing existing video URLs; the new page also follows the repository's Markdown-table conventions. The largest defect is the unsupported Last verified date: the summary explicitly says UX and build verification were not executed, while the maintenance text defines verification as checking that links still play. External playback was not independently verifiable, but no source-level incompatibility or unrelated change was found."
+        }
+      },
+      "is_error": false,
+      "failed": false
+    },
+    {
+      "task": "pass-ssrf-allowlist-env-to-registry-container",
+      "complexity": "trivial",
+      "ref": "1.27.1",
+      "artifacts_produced": 6,
+      "artifacts_expected": 6,
+      "num_turns": 70,
+      "input_tokens": 280,
+      "output_tokens": 86695,
+      "total_tokens": 4305717,
+      "latency_seconds": 477.5,
+      "total_cost_usd": 0,
+      "result_subtype": "success",
+      "task_score": 88.2,
+      "cache_read_tokens": 4036983,
+      "cache_write_tokens": 181759,
+      "prefix_cache_hit_rate": null,
+      "generation_tokens_per_sec": 179.0,
+      "kv_cache_usage": null,
+      "agent_invocations": 2,
+      "topped_up_artifacts": [],
+      "eval_scores": {
+        "github_issue": {
+          "completeness": 23,
+          "correctness": 22,
+          "specificity": 24,
+          "risk_awareness": 22,
+          "total": 91,
+          "notes": "The issue precisely identifies the affected deployment surfaces, desired interpolation form, secure empty default, and explicit exclusions. Repository inspection confirmed the variables at docker-compose.yml:206-207, their absence from the prebuilt and Podman registry environments, and the lack of a registry service in docker-compose.dhi.yml and the A2A compose files. Its largest defect is an acceptance criterion limiting the diff to compose YAML, which conflicts with the submitted regression-test change. The linked issue could not be independently verified, and no separate task statement was supplied, but the task identifier and repository strongly support the stated problem."
+        },
+        "lld": {
+          "completeness": 23,
+          "correctness": 22,
+          "specificity": 24,
+          "risk_awareness": 23,
+          "total": 92,
+          "notes": "The LLD is unusually concrete about files, insertion points, data flow, testing, rollback, and excluded deployment surfaces. The described settings and consumer exist at registry/core/config.py:591-607 and registry/utils/url_guard.py:181-192, while Helm and ECS already contain both variables as claimed. Security and compatibility reasoning is strong, including empty defaults, metadata-address protection, container recreation, and rejection of broad env_file injection. Minor defects are the unsupported claim that Settings is immutable and the failure to reconcile its added test with the issue's compose-YAML-only acceptance criterion."
+        },
+        "review": {
+          "completeness": 20,
+          "correctness": 20,
+          "specificity": 22,
+          "risk_awareness": 21,
+          "total": 83,
+          "notes": "The strongest review contribution is the actionable regression-test requirement using the repository's existing COMPOSE_FILES and YAML parsing conventions. Its metadata-address analysis is verified by _CLOUD_METADATA_IPS and the pre-allowlist _is_metadata_ip check in registry/utils/url_guard.py. The largest deficiency is that it declares all blockers resolved without noticing the issue's explicit prohibition on non-compose changes, despite reviewing both the issue and patch. Several role sections add little for this deployment-only change, although the substantive SRE, security, and backend findings are repository-specific and accurate."
+        },
+        "testing": {
+          "completeness": 23,
+          "correctness": 16,
+          "specificity": 22,
+          "risk_awareness": 22,
+          "total": 83,
+          "notes": "The plan covers static wiring, Compose interpolation, running-container environment, unset defaults, rollback, all deployment surfaces, and host/CIDR security behavior with concrete expected values. However, its cleanup uses DELETE /api/servers/internal-currenttime while the implemented external removal API is POST /api/servers/remove, and its health jq selects .name even though GET /api/servers/health returns a path-keyed object whose values contain only status, last_checked_iso, and num_tools. The focused pytest command also inherits pyproject.toml's repository-wide 35 percent coverage threshold, so this isolated test file is likely to exit unsuccessfully unless addopts or coverage is overridden. These errors weaken the end-to-end oracle, though the direct env checks and exact YAML regression test would still catch the core passthrough failure and the plan addresses rollback and metadata protection."
+        },
+        "implementation": {
+          "completeness": 23,
+          "correctness": 23,
+          "specificity": 24,
+          "risk_awareness": 22,
+          "total": 92,
+          "notes": "The patch cleanly applies to the verified 1.27.1 commit and adds the exact ${VAR:-} entries to the two missing registry environments while leaving the already-correct default compose file unchanged. The test fits tests/security/test_container_security.py's existing pytest, yaml, repo_root, and COMPOSE_FILES conventions, and PyYAML preserves the environment entries as the asserted strings. Its main limitation is that the manually maintained COMPOSE_FILES list will not detect a newly added registry compose file, and adding the test contradicts the issue's literal compose-YAML-only acceptance criterion. The summary accurately reports the three changed files and the lack of executed tests; the claimed external issue association could not be independently verified."
+        }
+      },
+      "is_error": false,
+      "failed": false
+    },
+    {
+      "task": "derive-repo-url-from-skill-md",
+      "complexity": "medium",
+      "ref": "v1.0.19",
+      "artifacts_produced": 6,
+      "artifacts_expected": 6,
+      "num_turns": 88,
+      "input_tokens": 352,
+      "output_tokens": 77451,
+      "total_tokens": 9590971,
+      "latency_seconds": 450.8,
+      "total_cost_usd": null,
+      "result_subtype": "success",
+      "task_score": 86.4,
+      "cache_read_tokens": 9311874,
+      "cache_write_tokens": 201294,
+      "prefix_cache_hit_rate": null,
+      "generation_tokens_per_sec": 171.8,
+      "kv_cache_usage": null,
+      "agent_invocations": 1,
+      "topped_up_artifacts": [],
+      "eval_scores": {
+        "github_issue": {
+          "completeness": 23,
+          "correctness": 21,
+          "specificity": 24,
+          "risk_awareness": 22,
+          "total": 90,
+          "notes": "The issue provides unusually testable behavior for parsing, form population, both modals, list/search propagation, and unsupported hosts. Repository inspection confirms the cited SkillCard.repository_url and SkillRegistrationRequest.repository_url fields, the parse route, and both existing \"View on GitHub\" links. Its largest limitation is that no independent task statement establishes whether the semantic-search expansion is required, so that scope is supported only by the candidate artifacts and repository tags. The non-goals, no-network constraint, editable override, and search reindex caveat give it strong change-specific risk coverage."
+        },
+        "lld": {
+          "completeness": 24,
+          "correctness": 19,
+          "specificity": 24,
+          "risk_awareness": 21,
+          "total": 88,
+          "notes": "The LLD maps the complete data flow and correctly identifies both SkillInfo construction paths plus all three DocumentDB skill projections in the real source. Its largest defect is deliberately reusing _is_github_hostname even though that substring heuristic accepts arbitrary hosts such as github.com.evil.example, contradicting the stated requirement to return null for arbitrary non-GitHub hosts. The proposed derive_repository_url also claims to be total, but its unguarded urlparse call can raise for malformed inputs, and it accepts general blob/raw files rather than requiring a SKILL.md path. Rollout, stale-index behavior, SSRF boundaries, backward compatibility, and the no-I/O performance impact are otherwise handled concretely."
+        },
+        "review": {
+          "completeness": 23,
+          "correctness": 19,
+          "specificity": 23,
+          "risk_awareness": 23,
+          "total": 88,
+          "notes": "The review finds real end-to-end defects, notably the explicit useSkills mapping, stale form value, edit-mode population, scheme guard, and multiple search projections. Those findings are grounded in Dashboard.tsx, useSkills.ts, url_utils.py, and the DocumentDB repository rather than generic reviewer role-play. Its largest weakness is internal inconsistency: Cipher's concerns are marked resolved while the verdict remains NEEDS REVISION and the final next steps still request those same resolutions. It also acknowledges the substring-host phishing boundary but accepts behavior that conflicts with the issue's arbitrary-host acceptance criterion."
+        },
+        "testing": {
+          "completeness": 23,
+          "correctness": 18,
+          "specificity": 22,
+          "risk_awareness": 22,
+          "total": 85,
+          "notes": "The plan covers helper, parse, list, semantic search, both modals, stale-value clearing, compatibility, deployment, rollback, and an end-to-end flow with meaningful expected values. The pytest, uvicorn, npm, and semantic-search commands generally match the repository, including its asyncio_mode=auto and React scripts. The largest practical deficiency is that the Dashboard example uses getByLabelText even though its Repository URL label has no htmlFor or wrapping association, while the supplied acme and example.com live URLs are unlikely to reach the asserted successful parse response. It also leaves list/search propagation and most frontend coverage as proposed tests rather than submitted automated tests, though it honestly states that none were executed."
+        },
+        "implementation": {
+          "completeness": 22,
+          "correctness": 18,
+          "specificity": 23,
+          "risk_awareness": 18,
+          "total": 81,
+          "notes": "The embedded diff matches the v1.0.19 source context and implements the declared propagation through parse, both SkillInfo constructors, useSkills, DocumentDB metadata and projections, semantic response types, form state, and both modals. Its largest correctness defect is derive_repository_url relying on _is_github_hostname, so an arbitrary reachable host containing \"github\" receives a repository link despite the explicit null-for-arbitrary-host requirement; the regexes also accept non-SKILL.md paths. The patch follows existing component and repository patterns and includes focused helper tests, but it omits automated coverage for the parse response, list/search projections, stale form clearing, and modal behavior. The summary accurately discloses unexecuted tests and the reindex requirement, while its claimed prior reverse-apply check cannot be independently verified from repository state."
+        }
+      },
+      "is_error": false,
+      "failed": false
+    },
+    {
+      "task": "idp-authenticated-embedding-endpoint",
+      "complexity": "high",
+      "ref": "1.28.0",
+      "artifacts_produced": 6,
+      "artifacts_expected": 6,
+      "num_turns": 148,
+      "input_tokens": 592,
+      "output_tokens": 139013,
+      "total_tokens": 31800976,
+      "latency_seconds": 1008.5,
+      "total_cost_usd": null,
+      "result_subtype": "success",
+      "task_score": 82.0,
+      "cache_read_tokens": 31324238,
+      "cache_write_tokens": 337133,
+      "prefix_cache_hit_rate": null,
+      "generation_tokens_per_sec": 137.8,
+      "kv_cache_usage": null,
+      "agent_invocations": 1,
+      "topped_up_artifacts": [],
+      "eval_scores": {
+        "github_issue": {
+          "completeness": 23,
+          "correctness": 19,
+          "specificity": 23,
+          "risk_awareness": 20,
+          "total": 85,
+          "notes": "The issue provides unusually concrete acceptance criteria, deployment surfaces, compatibility requirements, and explicit exclusions. Its repository claims about LiteLLMClient, FederationAuthManager, config_routes.py, and the embedding factory are supported by the source at ref 1.28.0. Its largest factual error is claiming semantic queries and re-index operations surface HTTP 401 failures: DocumentDBSearchRepository._embed_texts() swallows encoding errors, search falls back to lexical results, and indexing can store an empty embedding while reporting success. No independent task statement was supplied, and the linked external issue could not be verified, so requirement coverage is judged primarily against the task identifier and internally established scope."
+        },
+        "lld": {
+          "completeness": 21,
+          "correctness": 18,
+          "specificity": 23,
+          "risk_awareness": 18,
+          "total": 80,
+          "notes": "The LLD is strongly grounded in real integration points, including registry/embeddings/client.py, Settings.__init__(), CONFIG_GROUPS, the ECS module, and the sole production create_embeddings_client() caller. It makes implementation-ready decisions for token caching, locking, factory validation, secret handling, and deployment mapping. The largest omission is the existing _embedding_unavailable latch: one transient refresh failure during search permanently short-circuits later embedding attempts, while successful indexing does not clear the latch; the design also overlooks that an HTTP EMBEDDINGS_API_BASE exposes the bearer in cleartext. Its sanitized-error claim is incomplete because the proposed exception chaining reaches LiteLLMClient's exc_info=True logger, which can print the original URL, and no executed deployment validation was available."
+        },
+        "review": {
+          "completeness": 22,
+          "correctness": 20,
+          "specificity": 23,
+          "risk_awareness": 20,
+          "total": 85,
+          "notes": "The review finds concrete, consequential defects such as default-public-endpoint token disclosure, Terraform ignore_changes breaking rotation, non-LiteLLM misuse, and unsafe token-endpoint logging. Those findings correspond to real repository behavior in client.py, secrets.tf, and config.py, and most resolutions are reflected in the submitted diff. Its largest miss is accepting the design without examining DocumentDBSearchRepository's permanent availability latch or requiring TLS for the embedding API base that receives the bearer. It also declares endpoint logging resolved although chained httpx exceptions can still expose the raw query-bearing URL through the existing exc_info=True wrapper."
+        },
+        "testing": {
+          "completeness": 21,
+          "correctness": 17,
+          "specificity": 23,
+          "risk_awareness": 19,
+          "total": 80,
+          "notes": "The plan covers unit, compatibility, configuration, secret masking, Docker, Terraform, Helm, rollback, and end-to-end scenarios with concrete commands and expected values. The named pytest files, /api/config/full, /api/search/semantic, admin re-index routes, and CLI commands exist in the repository. The principal oracle is defective: SemanticSearchResponse always defaults search_mode to hybrid even after lexical fallback, and re-index can report success after writing an empty embedding, so the mock endpoint can reject authentication while the proposed E2E checks still pass. It also uses the unsupported /var/log/registry/app.log path instead of the repository's registry.log locations and omits transient-refresh recovery and chained-error log-leak tests; none of the commands were executed."
+        },
+        "implementation": {
+          "completeness": 22,
+          "correctness": 18,
+          "specificity": 23,
+          "risk_awareness": 17,
+          "total": 80,
+          "notes": "The embedded diff implements the principal flow end to end: a locked token cache, per-call LiteLLM api_key injection, startup validation, masking, deployment wiring, documentation, and focused unit tests, while preserving the static path. Target symbols and contexts match commit 75a39fb347778c4654a2a81ad7e7b0baf9280b2b, including LiteLLMClient.encode(), Settings.__init__(), the search repository factory call, Helm templates, and Terraform resources. The largest defect is integration with _embedding_unavailable: a transient IdP refresh error during search disables future embedding attempts until restart, contradicting the long-running recovery goal; additionally, HTTP API bases remain allowed and chained httpx failures can leak an unsanitized endpoint query through exc_info=True. The summary truthfully states that tests were not run, and because patch.diff was not present as a workspace file, its git apply --check claim could only be assessed by matching the embedded diff contexts."
+        }
+      },
+      "is_error": false,
+      "failed": false
+    },
+    {
+      "task": "fix-reserved-groups-var-in-service-account-script",
+      "complexity": "low",
+      "ref": "1.27.1",
+      "artifacts_produced": 6,
+      "artifacts_expected": 6,
+      "num_turns": 40,
+      "input_tokens": 160,
+      "output_tokens": 58457,
+      "total_tokens": 3149493,
+      "latency_seconds": 278.7,
+      "total_cost_usd": null,
+      "result_subtype": "success",
+      "task_score": 81.4,
+      "cache_read_tokens": 2974655,
+      "cache_write_tokens": 116221,
+      "prefix_cache_hit_rate": null,
+      "generation_tokens_per_sec": 209.7,
+      "kv_cache_usage": null,
+      "agent_invocations": 1,
+      "topped_up_artifacts": [],
+      "eval_scores": {
+        "github_issue": {
+          "completeness": 23,
+          "correctness": 22,
+          "specificity": 24,
+          "risk_awareness": 22,
+          "total": 91,
+          "notes": "The issue accurately identifies the fatal `GROUPS` assignment in `verify_setup()` and supplies concrete, testable acceptance criteria. Repository inspection confirmed `set -e`, the four cited assignments, and Bash 5.1 returning status 1 for the assignment. Its largest weakness is scope expansion: repository history for issue #1570 fixes only `setup-agent-service-account.sh`, while the additional scripts and exact-match changes are genuine but not established by an independent task statement. The claimed live Keycloak outcomes were not independently verifiable here."
+        },
+        "lld": {
+          "completeness": 23,
+          "correctness": 20,
+          "specificity": 24,
+          "risk_awareness": 22,
+          "total": 89,
+          "notes": "The design is unusually well grounded in the four real functions and correctly specifies separate local declaration, assignment, and exact line matching. The cited line locations, 91 `*.sh` files, absence of ShellCheck configuration, and four reserved-variable assignments all match the repository. Its main factual gap is downstream integration: `generate-agent-token.sh` neither accepts `--agent-id`/`--save` nor consumes the generated filename as described, and the bootstrap script does not call `list-groups`. Live Keycloak 26 behavior and the claimed cross-shell results remain unverified."
+        },
+        "review": {
+          "completeness": 21,
+          "correctness": 20,
+          "specificity": 21,
+          "risk_awareness": 20,
+          "total": 82,
+          "notes": "The review finds two concrete design improvements, replacing `echo` with `printf` and making Bash 3.2 verification mandatory, and records their resolution. Its ShellCheck and exact-match observations agree with the source, and `.pre-commit-config.yaml` indeed has only `bash -n`, not ShellCheck. The largest omission is failure to challenge the LLD's incorrect `generate-agent-token.sh` integration assumptions or the broader scope relative to the repository's actual #1570 fix. The asserted sweep of every Bash-shebang file is not demonstrated by the submitted evidence."
+        },
+        "testing": {
+          "completeness": 22,
+          "correctness": 13,
+          "specificity": 22,
+          "risk_awareness": 20,
+          "total": 77,
+          "notes": "The plan provides concrete stub responses, exit-status assertions, negative membership cases, exact-match regressions, both CLI copies, and a Bash-version matrix. Several commands are invalid against the repository: `generate-agent-token.sh --agent-id e2e-agent --save` rejects both flags, and the unqualified `--help` and no-argument tests encounter the script's earlier password check. The rollback and UX sections also wrongly expect the old log to stop before `Verifying setup...`, although that line is printed before the failing assignment at line 404. The tests were explicitly not executed, and this environment lacked `jq` and ShellCheck for independent execution."
+        },
+        "implementation": {
+          "completeness": 18,
+          "correctness": 11,
+          "specificity": 22,
+          "risk_awareness": 17,
+          "total": 68,
+          "notes": "The intended code changes are technically sound and match the real symbols: the renamed locals avoid Bash's reserved array, while `grep -Fxq --` fixes substring and regex false positives. The agent, M2M, and CLI diffs each pass isolated `git apply --check`, and their surrounding source matches tag `1.27.1`. However, the submitted Terraform hunk is malformed: its `@@ -123,13 +123,14 @@` header requires two trailing context lines that are absent, so the complete patch is rejected as corrupt and cannot be applied. This directly contradicts the summary's claim that `git apply --check` succeeded, and no executable verification was performed."
+        }
+      },
+      "is_error": false,
+      "failed": false
+    },
+    {
+      "task": "logout-id-token-hint-out-of-browser-url",
+      "complexity": "low",
+      "ref": "1.27.1",
+      "artifacts_produced": 6,
+      "artifacts_expected": 6,
+      "num_turns": 131,
+      "input_tokens": 524,
+      "output_tokens": 111299,
+      "total_tokens": 21880286,
+      "latency_seconds": 697.7,
+      "total_cost_usd": null,
+      "result_subtype": "success",
+      "task_score": 80.8,
+      "cache_read_tokens": 21497362,
+      "cache_write_tokens": 271101,
+      "prefix_cache_hit_rate": null,
+      "generation_tokens_per_sec": 159.5,
+      "kv_cache_usage": null,
+      "agent_invocations": 1,
+      "topped_up_artifacts": [],
+      "eval_scores": {
+        "github_issue": {
+          "completeness": 22,
+          "correctness": 21,
+          "specificity": 23,
+          "risk_awareness": 20,
+          "total": 86,
+          "notes": "The issue defines testable behavior, compatibility paths, failure handling, metrics, and explicit non-goals. The baseline confirms that registry/auth/routes.py embeds id_token_hint and auth_server/server.py accepts it for Keycloak, Entra, and Okta. Its largest gap is incremental rollout: a session marked by a new auth-server replica can later hit an old replica that ignores logout_hint. No independent task statement was supplied, so the proposed handle architecture and provider scope cannot be validated beyond the identifier and repository evidence."
+        },
+        "lld": {
+          "completeness": 22,
+          "correctness": 19,
+          "specificity": 24,
+          "risk_awareness": 18,
+          "total": 83,
+          "notes": "The LLD is unusually concrete about real files, collection fields, indexes, crypto helpers, endpoint precedence, metrics, and rollback behavior, and those integration points exist at baseline 5f725c1d. The shared database and SECRET_KEY assumptions match the existing session-store implementation. The claimed either-order rollout is unsound for overlapping old and new auth-server replicas because logout_hint_supported records capability at login, not capability of the replica serving logout. Provider interoperability, latency, and DocumentDB TTL behavior remain operational claims not verifiable from source alone."
+        },
+        "review": {
+          "completeness": 21,
+          "correctness": 18,
+          "specificity": 22,
+          "risk_awareness": 19,
+          "total": 80,
+          "notes": "The review identifies concrete concerns including mixed versions, provider binding, replay, TTL cleanup, observability, and bearer-handle exposure, with actionable resolutions. It nevertheless notices the downgrade-after-login edge and then incorrectly concludes the session marker resolves it; that marker cannot protect against an old replica receiving a later logout. It also says find_one_and_delete is the only consume path, while the patch includes a non-atomic find_one/delete_one compatibility fallback. Test execution and production storage behavior were explicitly not verified."
+        },
+        "testing": {
+          "completeness": 21,
+          "correctness": 17,
+          "specificity": 22,
+          "risk_awareness": 17,
+          "total": 77,
+          "notes": "The plan covers store, route, endpoint, compatibility, WAF, TTL, rollback, and end-to-end behavior, and its pytest paths and uv commands agree with the repository. Several oracles are weak: the log search excludes id_token_hint lines, and the multi-replica loop is sequential and reuses an already consumed handle, so it cannot prove atomic concurrency. The unit tests also omit behavior assertions for the new metrics, exact five-minute TTL, Entra/Okta branches, and mixed-version replica overlap. The tests were not executed, as the artifact states."
+        },
+        "implementation": {
+          "completeness": 21,
+          "correctness": 18,
+          "specificity": 22,
+          "risk_awareness": 17,
+          "total": 78,
+          "notes": "The diff contexts, target files, symbols, and baseline commit all match the repository, and the patch implements capability gating, encrypted hint creation, atomic production consumption, endpoint resolution, metrics, documentation, and focused tests. The principal defect is rolling compatibility: a new auth server can mark a shared session while an old replica remains eligible to receive and ignore the resulting logout_hint, silently losing IdP logout. The purportedly atomic consumer also deliberately falls back to non-atomic find_one plus delete_one on AttributeError or TypeError, contrary to the summary's unconditional atomicity claim. The summary further overstates unresolved-handle fallback because the normal registry hint path sends no legacy id_token_hint, so a consume failure continues without SSO termination."
+        }
+      },
+      "is_error": false,
+      "failed": false
+    },
+    {
+      "task": "configurable-mcp-proxy-upstream-timeout",
+      "complexity": "medium",
+      "ref": "1.25.0",
+      "artifacts_produced": 6,
+      "artifacts_expected": 6,
+      "num_turns": 62,
+      "input_tokens": 244,
+      "output_tokens": 62411,
+      "total_tokens": 4668528,
+      "latency_seconds": 425.20000000000005,
+      "total_cost_usd": 0,
+      "result_subtype": "success",
+      "task_score": 80.4,
+      "cache_read_tokens": 4419538,
+      "cache_write_tokens": 186335,
+      "prefix_cache_hit_rate": null,
+      "generation_tokens_per_sec": 122.3,
+      "kv_cache_usage": null,
+      "agent_invocations": 2,
+      "topped_up_artifacts": [
+        "implementation.md"
+      ],
+      "eval_scores": {
+        "github_issue": {
+          "completeness": 22,
+          "correctness": 21,
+          "specificity": 24,
+          "risk_awareness": 22,
+          "total": 89,
+          "notes": "The issue's strongest aspect is its concrete, testable acceptance criteria covering defaults, validation, handler wiring, configuration exposure, and deployment surfaces. Repository checks confirm the hardcoded `httpx.AsyncClient(timeout=30.0)`, `_read_mcp_proxy_max_body_bytes()`, `CONFIG_GROUPS`, and every named baseline file exist. Its largest omission is how the registry process serving `/api/config/full` receives an auth-server-only setting, so the promised effective admin value is not fully specified. The asserted real-deployment fan-out failures could not be independently verified, and no separate task statement establishes the exact public setting name."
+        },
+        "lld": {
+          "completeness": 18,
+          "correctness": 16,
+          "specificity": 23,
+          "risk_awareness": 20,
+          "total": 77,
+          "notes": "The LLD is unusually repository-specific: its named files, helper precedent, `Settings` field placement, timeout semantics, nginx constraint, and deployment integration points match the baseline source. Its largest design flaw is treating the admin surface as declarative only; `registry/api/config_routes.py::_get_field_value()` reads the registry process's global settings, while the proposed Compose, Helm, and ECS wiring injects the variable only into auth-server. It also predicts `unit: null`, although `_format_value()` assigns `seconds` to fields ending in `_seconds`, and its Helm template omits `toString` despite proposing a numeric `--set` override. Repository history for issue #1320 later uses `MCP_PROXY_TIMEOUT`, but the supplied task context does not establish whether that exact spelling was required."
+        },
+        "review": {
+          "completeness": 18,
+          "correctness": 18,
+          "specificity": 22,
+          "risk_awareness": 21,
+          "total": 79,
+          "notes": "The review's strongest contribution is the concrete non-finite-float finding and required `math.isfinite()` mitigation, alongside a verified warning about the generated MCP nginx location inheriting a 60-second timeout. It also gives actionable route-level testing, logging, naming, and reserved-environment recommendations rather than generic approvals. The major missed defect is the registry/auth-server process split, so the frontend review incorrectly concludes that one `CONFIG_GROUPS` tuple makes exports reflect the configured auth-server value. It likewise misses that `b64enc` receives a potentially numeric Helm value without `toString`, making the overall approval more favorable than the design warrants."
+        },
+        "testing": {
+          "completeness": 21,
+          "correctness": 15,
+          "specificity": 23,
+          "risk_awareness": 22,
+          "total": 81,
+          "notes": "The plan has strong behavioral oracles for the helper, handler constructor argument, 504 contract, exports, rollback, and slow-upstream behavior, and the cited pytest files and helper symbols exist. Its standalone invalid-environment command is not executable as described because importing `auth_server.server` first constructs `Settings`, whose float field rejects `not-a-number` before the helper can fall back. The Helm command uses `--set ...=120` while the proposed template pipes the resulting numeric value directly to `b64enc`, and `export COMPOSE_FILES=(...)` is invalid Bash array-export syntax. The deployed admin override check would expose the missing registry wiring, while the expected `unit: null` and UI display of plain `120.0` contradict `_format_value()`."
+        },
+        "implementation": {
+          "completeness": 18,
+          "correctness": 16,
+          "specificity": 22,
+          "risk_awareness": 20,
+          "total": 76,
+          "notes": "The core patch is coherent and its contexts match baseline commit `765f35c`: it adds the validated setting, finite-value reader, configured `AsyncClient` call, deployment entries, and focused route-level tests using existing helpers. The largest functional gap is that Compose, Helm, and ECS inject the override only into auth-server, while the registry-owned admin API therefore continues reporting/exporting its default value rather than the effective configured timeout. The Helm secret also lacks `toString` before `b64enc`, so numeric chart overrides can fail rendering, and no automated admin/export test covers the advertised behavior. The summary's claim of no LLD deviations consequently oversells the patch; tests were explicitly not executed, and the inline-only diff prevented independently repeating the claimed `git apply --check` despite its individual contexts matching."
+        }
+      },
+      "is_error": false,
+      "failed": false
+    },
+    {
+      "task": "registration-admission-control-gate",
+      "complexity": "high",
+      "ref": "v1.0.19",
+      "artifacts_produced": 6,
+      "artifacts_expected": 6,
+      "num_turns": 123,
+      "input_tokens": 492,
+      "output_tokens": 115421,
+      "total_tokens": 21586395,
+      "latency_seconds": 728.3,
+      "total_cost_usd": null,
+      "result_subtype": "success",
+      "task_score": 79.0,
+      "cache_read_tokens": 21192981,
+      "cache_write_tokens": 277501,
+      "prefix_cache_hit_rate": null,
+      "generation_tokens_per_sec": 158.5,
+      "kv_cache_usage": null,
+      "agent_invocations": 1,
+      "topped_up_artifacts": [],
+      "eval_scores": {
+        "github_issue": {
+          "completeness": 20,
+          "correctness": 19,
+          "specificity": 23,
+          "risk_awareness": 21,
+          "total": 83,
+          "notes": "The issue defines eight concrete routes, testable status behavior, deployment surfaces, and explicit non-goals; those routes and files exist at v1.0.19. Its largest gap is divergence from the repository's issue #809 implementation evidence, which includes configurable retries, request headers, startup connectivity checking, and config API exposure, while this issue explicitly excludes retries. It addresses availability, authentication, rollback, logging, and default-disabled behavior well, but does not require generalized sensitive-field sanitization. No independent task statement was supplied, so the precise external contract remains partly unverifiable."
+        },
+        "lld": {
+          "completeness": 20,
+          "correctness": 18,
+          "specificity": 23,
+          "risk_awareness": 20,
+          "total": 81,
+          "notes": "The LLD is unusually well grounded: the named route functions, broad try/except in `register_service_api`, dynamic settings fixture, frontend detail handling, and deployment files all exist. It commits to exact envelopes, placements, error mappings, configuration, rollout, and rollback, making its self-defined design implementation-ready. Its main defects are incomplete secret sanitization beyond three top-level server fields and the inaccurate claim that RBAC precedes the gate on every route, since baseline skill creation and external server registration lack those stated permission checks. It also omits retries, original request headers, connectivity checking, and config API integration present in the repository's #809 implementation, though the missing independent task statement limits certainty about their mandate."
+        },
+        "review": {
+          "completeness": 20,
+          "correctness": 19,
+          "specificity": 22,
+          "risk_awareness": 21,
+          "total": 82,
+          "notes": "The review identifies real repository-specific hazards, including the server API's broad exception handler, omitted server routes, frontend string rendering, and credential-bearing server fields. Its recommendations are prioritized, actionable, and visibly incorporated into the revised LLD rather than merely approving it. The largest miss is accepting narrow top-level sanitization and Terraform `sensitive = true` as sufficient, while arbitrary metadata can still carry secrets and the token remains a plaintext ECS environment entry. It also does not challenge the design's divergence from the repository's retry, request-header, startup-check, and config-exposure behavior; exact task intent remains uncertain without an independent statement."
+        },
+        "testing": {
+          "completeness": 19,
+          "correctness": 16,
+          "specificity": 22,
+          "risk_awareness": 18,
+          "total": 75,
+          "notes": "The plan supplies concrete service, route, compatibility, UX, deployment, and eight-path end-to-end oracles, especially asserting that persistence methods remain uncalled on denial. The referenced route and existing regression-test paths are real, but `test_server_payload_excludes_credentials` is not in the submitted service test file; the implemented test is named `test_server_gate_payload_strips_secrets` in the API test file. Manual environment exports are presented after the registry is already running and therefore require an unstated restart, while the curl commands do not expose status codes directly. Coverage omits the repository-established retry behavior, request-header filtering, generalized sensitive fields, startup connectivity, and config API; the implementation summary also confirms none of these tests were executed."
+        },
+        "implementation": {
+          "completeness": 18,
+          "correctness": 17,
+          "specificity": 22,
+          "risk_awareness": 17,
+          "total": 74,
+          "notes": "The diff's target files, symbols, route contexts, and blob baselines match v1.0.19, and it implements its own design across all eight routes with fail-closed errors, authentication, deployment wiring, documentation, and focused tests. Relative to the repository's issue #809 evidence in `origin/feat/809-registration-gate`, it omits configurable retries, original request-header propagation/filtering, startup connectivity verification, and config API exposure, while defining an incompatible envelope and configuration contract. Security handling is only shallow and server-specific, so sensitive values nested in metadata or payloads for agents and skills can leave the registry; the Terraform token is also placed directly in the ECS environment despite being marked sensitive. No standalone `patch.diff` exists in the working tree, so `git apply --check` could not be run, although the inspected hashes and surrounding source contexts align with the stated baseline."
+        }
+      },
+      "is_error": false,
+      "failed": false
+    },
+    {
+      "task": "portable-env-secret-generation-in-build-script",
+      "complexity": "trivial",
+      "ref": "1.27.1",
+      "artifacts_produced": 6,
+      "artifacts_expected": 6,
+      "num_turns": 52,
+      "input_tokens": 208,
+      "output_tokens": 93143,
+      "total_tokens": 4936181,
+      "latency_seconds": 448.8,
+      "total_cost_usd": null,
+      "result_subtype": "success",
+      "task_score": 77.6,
+      "cache_read_tokens": 4697243,
+      "cache_write_tokens": 145587,
+      "prefix_cache_hit_rate": null,
+      "generation_tokens_per_sec": 207.5,
+      "kv_cache_usage": null,
+      "agent_invocations": 1,
+      "topped_up_artifacts": [],
+      "eval_scores": {
+        "github_issue": {
+          "completeness": 23,
+          "correctness": 17,
+          "specificity": 23,
+          "risk_awareness": 20,
+          "total": 83,
+          "notes": "The issue precisely inventories the ten fixed-secret edits plus the dynamic metrics edit and supplies testable portability, failure, preservation, and idempotency criteria. Those call sites, secret names, placeholder forms, and the GNU-only commands all exist in build_and_run.sh at tag 1.27.1. Its largest factual weakness is the claim that docker-compose.yml consumes the root .env as an env_file whose first duplicate wins; the file instead uses root-level interpolation while its explicit env_file entries reference extra_env files. No independent task statement was supplied, so the asserted auth-server crash-loop causal chain cannot be fully verified even though the BSD sed failure and silent error masking are established."
+        },
+        "lld": {
+          "completeness": 22,
+          "correctness": 15,
+          "specificity": 23,
+          "risk_awareness": 18,
+          "total": 78,
+          "notes": "The design is unusually well grounded: the baseline commit, eleven sed sites, .env.example lines, handle_error pattern, security-test convention, and .gitignore entry all match the repository. Its main design error is verify_env_assignment's first-assignment premise; with an old non-empty assignment plus an empty one, it removes the empty line, appends a new secret, then aborts while leaving two non-empty assignments. That verifier also includes first_line in handle_error, potentially disclosing an existing secret, while the metrics non-empty guard cannot detect empty openssl output because NEW_TOKEN always contains the mcp_metrics_ prefix. The LLD does thoughtfully document copy-back truncation, residual temp files, concurrency, rollback, and symlink preservation, but its claims of unchanged GNU behavior and no secret-bearing error output are therefore not fully supported."
+        },
+        "review": {
+          "completeness": 20,
+          "correctness": 16,
+          "specificity": 22,
+          "risk_awareness": 18,
+          "total": 76,
+          "notes": "The review finds concrete issues rather than merely approving the design, notably sed's successful no-match behavior, copy-back truncation, interrupted temp-file cleanup, empty generator output, and missing regression coverage. Its recommendations reference real repository details such as set -e, handle_error, tests/security, and the .env.* ignore rule. The largest miss is that every reviewer accepts the unverified first-assignment premise and the proposed verifier even though its error message can print an existing secret and its failure occurs after mutating .env. Cipher's proposed non-empty check also does not protect the prefixed metrics token, so the final statement that all blockers are resolved is overstated."
+        },
+        "testing": {
+          "completeness": 22,
+          "correctness": 16,
+          "specificity": 22,
+          "risk_awareness": 18,
+          "total": 78,
+          "notes": "The plan provides concrete fixtures and oracles for both placeholder forms, unrelated-line preservation, BSD emulation, sed failure, CRLF no-match, metrics tokens, idempotency, and unchanged logs. The pytest command and tests/security placement agree with the repository, and the function-extraction harness targets the submitted helper names. Its largest weakness is that several checks reproduce snippets instead of exercising the complete shipped generation path, while the static tests can pass on matching text without proving call order or behavior and never test the ineffective prefixed metrics guard. The hard-coded /tmp repository path is not established by the submission, the rollback test destructively overwrites build_and_run.sh, and the planned macOS deployment result remains unverified because no runtime tests were executed."
+        },
+        "implementation": {
+          "completeness": 20,
+          "correctness": 16,
+          "specificity": 21,
+          "risk_awareness": 16,
+          "total": 73,
+          "notes": "The unified diff matches the exact 1.27.1 source contexts and converts all ten fixed-secret sed calls plus the dynamic metrics call while preserving existing generation commands and logs. The temp-file helper is GNU/BSD compatible for the intended paths, preserves the target inode and symlink, fails through handle_error on sed or copy errors, and the added test follows the repository's static security-test style. The largest defect is verify_env_assignment: it can log a pre-existing secret and, on a duplicate non-empty edge case, aborts only after appending another secret, leaving persistent duplicate state. The metrics guard accepts mcp_metrics_ when openssl successfully emits nothing, the tests do not execute helper behavior, and no runtime verification was supplied despite the summary's otherwise accurate description."
+        }
+      },
+      "is_error": false,
+      "failed": false
+    },
+    {
+      "task": "nginx-location-trailing-slash-route-hijack",
+      "complexity": "medium",
+      "ref": "1.27.1",
+      "artifacts_produced": 6,
+      "artifacts_expected": 6,
+      "num_turns": 117,
+      "input_tokens": 468,
+      "output_tokens": 109861,
+      "total_tokens": 19865764,
+      "latency_seconds": 868.1,
+      "total_cost_usd": null,
+      "result_subtype": "success",
+      "task_score": 76.8,
+      "cache_read_tokens": 19485107,
+      "cache_write_tokens": 270328,
+      "prefix_cache_hit_rate": null,
+      "generation_tokens_per_sec": 126.6,
+      "kv_cache_usage": null,
+      "agent_invocations": 1,
+      "topped_up_artifacts": [],
+      "eval_scores": {
+        "github_issue": {
+          "completeness": 21,
+          "correctness": 19,
+          "specificity": 23,
+          "risk_awareness": 17,
+          "total": 80,
+          "notes": "The issue accurately identifies `_create_location_block`, nginx raw-prefix behavior, the static `^~` guards, and startup regeneration in `registry/main.py`, with unusually testable acceptance criteria. Its largest gap is treating every normalized path as safe: the baseline permits `/`, which becomes a gateway-wide `location /`, and paths such as `/api` can collide with existing static locations after normalization. The repository's tagged 1.28.0 fix, commit `d4e558c6`, establishes trailing-slash normalization but not the candidate's exact redirect and non-GET rewrite requirements. Because no independent task statement was supplied, those additional behaviors cannot be verified as original requirements."
+        },
+        "lld": {
+          "completeness": 20,
+          "correctness": 15,
+          "specificity": 23,
+          "risk_awareness": 18,
+          "total": 76,
+          "notes": "The LLD is highly repository-specific and correctly traces `_render_config_impl`, `_create_location_block`, `_write_and_validate_config`, `ServerInfo._validate_path`, and the startup generation path. Its largest correctness defect is explicitly normalizing `/` or an empty string to `/`; the baseline validator allows a slashes-only path, while the templates already contain `location /`, so the resulting config can duplicate or hijack the gateway catch-all. Dedupe only covers healthy MCP records and does not detect collisions with static locations such as `{{ROOT_PATH}}/api/` or separately generated virtual and agent locations. The method-preservation claim for `rewrite ... last` is reasonable, but real nginx parsing could not be verified because the repository environment has no nginx binary."
+        },
+        "review": {
+          "completeness": 20,
+          "correctness": 20,
+          "specificity": 22,
+          "risk_awareness": 20,
+          "total": 82,
+          "notes": "The review surfaces two real, consequential issues: normalized `/a` and `/a/` duplicates, and bare-path POST compatibility for `append_mcp_path=false`, which is documented in `docs/connection-methods/client-id.md`. It gives concrete resolutions in `_render_config_impl` and the generated exact location rather than merely approving the design. However, none of the reviewers catches the slashes-only root case or collisions with existing static locations, despite those being capable of failing `nginx -t` and retaining the vulnerable prior config. The SRE assertion that registry and nginx share one container or task is not universally established; `_write_and_validate_config` explicitly supports split deployments through `NGINX_CONFIG_VALIDATION_REQUIRED`."
+        },
+        "testing": {
+          "completeness": 21,
+          "correctness": 17,
+          "specificity": 22,
+          "risk_awareness": 18,
+          "total": 78,
+          "notes": "The plan provides concrete unit, configuration-generation, HTTP, compatibility, deployment, and rollback checks with meaningful assertions for `/a/`, sibling routes, dedupe, and bare POST behavior. It omits the critical `/`, `//`, and static-location collision cases, while its normalization test positively enshrines empty and root paths as `/`. The E2E cleanup uses nonexistent `DELETE /api/servers/a`; this repository exposes `POST /api/servers/remove` with a form path, and `|| true` masks that command failure. Functional nginx and curl checks remain unverified because they were not executed and nginx is unavailable in the judging environment."
+        },
+        "implementation": {
+          "completeness": 18,
+          "correctness": 15,
+          "specificity": 21,
+          "risk_awareness": 14,
+          "total": 68,
+          "notes": "The patch targets the exact baseline blobs (`71007f8` and `4af8ba1`), its contexts and symbols exist, and it implements the described trailing-slash routing, bare-method handling, deterministic MCP dedupe, and focused tests. For normal paths such as `/a`, it removes the hijacking prefix while preserving `/a/mcp` and `/a/sse`, and the summary honestly states that tests were not run. The major defect is `_normalize_mcp_location_path('/') == '/'`: a persisted root path emits the template's second `location /`, while paths such as `/api` or `/validate` can create duplicate static locations that MCP-only dedupe cannot detect. These cases can make validation restore the old vulnerable config, so the implementation's claim of complete design compliance does not resolve its most serious deployment risk."
+        }
+      },
+      "is_error": false,
+      "failed": false
+    },
+    {
+      "task": "per-caller-per-target-rate-limits-and-quarantine",
+      "complexity": "high",
+      "ref": "1.27.1",
+      "artifacts_produced": 6,
+      "artifacts_expected": 6,
+      "num_turns": 367,
+      "input_tokens": 1468,
+      "output_tokens": 259490,
+      "total_tokens": 129685493,
+      "latency_seconds": 2809.6,
+      "total_cost_usd": 0,
+      "result_subtype": "success",
+      "task_score": 76.8,
+      "cache_read_tokens": 128747827,
+      "cache_write_tokens": 676708,
+      "prefix_cache_hit_rate": null,
+      "generation_tokens_per_sec": 87.3,
+      "kv_cache_usage": null,
+      "agent_invocations": 2,
+      "topped_up_artifacts": [],
+      "eval_scores": {
+        "github_issue": {
+          "completeness": 23,
+          "correctness": 20,
+          "specificity": 23,
+          "risk_awareness": 21,
+          "total": 87,
+          "notes": "The issue provides unusually concrete behavior, exclusions, failure policy, response semantics, and testable acceptance criteria across API, CLI, UI, and enforcement. Repository evidence confirms the existing `RateLimitDefinition`, `RateLimiter.check()`, membership collections, `/validate` hook, floor validation, and nginx throttle-marker contract it describes. Its largest deficiency is unresolved interface and integrity risk: it specifies `PUT /api/rate-limit-quarantine` while the LLD and patch implement only `PUT /api/rate-limit-quarantine/{kind}`, and it does not address concurrent member updates or composite-key encoding. No independent task statement was supplied, so the asserted operator demand and intended compatibility surface cannot be verified beyond the task identifier and repository."
+        },
+        "lld": {
+          "completeness": 22,
+          "correctness": 17,
+          "specificity": 23,
+          "risk_awareness": 19,
+          "total": 81,
+          "notes": "The LLD is strongly grounded in real files including `registry/rate_limiting/limiter.py`, `registry/api/rate_limit_routes.py`, `auth_server/server.py`, and the existing repository/cache classes, and it commits to concrete data flow and failure semantics. Its strongest decisions are the control-plane `enforce_gates` split, admin-independent quarantine, stale-if-error policy, floor exemption, and nginx-compatible plain-403 behavior. The counter design `ct:<target_type>:<identity>:<target_name>:<window>` neither distinguishes user and client namespaces nor escapes colon-bearing components, permitting distinct caller-target pairs to share a counter; it also leaves quarantine reads without the counter backend's hard timeout and uses non-atomic read-modify-write add/remove flows. The proposed auth-server seeding location is also incorrect for this repository because `server.py` supplies a custom `lifespan` but the design adds another deprecated `@app.on_event(\"startup\")` handler rather than placing seeding in that lifespan."
+        },
+        "review": {
+          "completeness": 20,
+          "correctness": 16,
+          "specificity": 22,
+          "risk_awareness": 18,
+          "total": 76,
+          "notes": "The review surfaces real, high-value concerns about control-plane throttling, floor applicability, cache latency, admin bypass, response headers, and backward-compatible defaults, with actionable resolutions. Those concerns align with verified repository behavior in `_enforce_rate_limit`, `_validate_caller_floor`, the 30-second repositories, and nginx's `@forbidden_error`. It incorrectly claims unit tests assert distinct MCP-versus-A2A counters, but the submitted test file only checks three `mcp_server` keys, and it declares auth-server seeding resolved despite placing it outside the app's custom lifespan. It also misses material security and operational defects such as invalid typed quarantine references being accepted, lost updates in UI/client replacement flows, ambiguous composite keys, and unbounded quarantine-store latency."
+        },
+        "testing": {
+          "completeness": 20,
+          "correctness": 14,
+          "specificity": 22,
+          "risk_awareness": 18,
+          "total": 74,
+          "notes": "The plan is broad and concrete, covering isolation, floors, admin behavior, control-plane access, restart persistence, store failure, deployment surfaces, rollback, metrics, CLI, and UI. Most named files and pytest commands exist in the repository, including `tests/unit/rate_limiting/test_limiter.py`, `tests/unit/api/test_rate_limit_routes.py`, and the chart and Terraform paths. The end-to-end oracle is materially wrong: nginx's existing `@forbidden_error` returns `{\"error\": \"Access forbidden\"}` for an unmarked 403, so the proposed client-visible quarantine body cannot appear, and the quota loops use bare GET requests rather than valid MCP traffic with a reliable 200 oracle. The added unit file also omits API-route, auth-hook, stale-cache, cold-cache, timeout, invalid-member, and concurrency tests despite the plan implying those paths are covered; the hard-coded `/tmp/swe-clone-...` diff command is not repository-portable."
+        },
+        "implementation": {
+          "completeness": 18,
+          "correctness": 13,
+          "specificity": 21,
+          "risk_awareness": 14,
+          "total": 66,
+          "notes": "The diff targets real files at the exact submitted `1.27.1` commit and implements the main axis, repository, limiter, API, CLI, frontend, documentation, metrics, and focused unit-test surfaces rather than stopping at models. Normal-path caller-target isolation and early admin-independent quarantine are internally consistent with the surrounding `_Gate`, membership, MongoDB, and nginx conventions. The largest defects are security-relevant: quarantine reads have no timeout on the auth hot path, the UI can replace existing members with an incomplete list when loading fails, client add/remove operations are race-prone read-modify-write updates, and member validation accepts unknown prefixes that can create silently inert kill switches. Composite keys also conflate user/client identities and unescaped components, auth-server seeding is attached to an event handler bypassed by the custom lifespan, and the new tests do not exercise these risks; because no standalone `patch.diff` file exists in the checkout, the claimed clean `git apply --check` could not be independently rerun."
+        }
+      },
+      "is_error": false,
+      "failed": false
+    },
+    {
+      "task": "default-create-in-idp-checkbox-unchecked",
+      "complexity": "low",
+      "ref": "v1.0.21",
+      "artifacts_produced": 6,
+      "artifacts_expected": 6,
+      "num_turns": 49,
+      "input_tokens": 196,
+      "output_tokens": 75971,
+      "total_tokens": 9013483,
+      "latency_seconds": 365.3,
+      "total_cost_usd": null,
+      "result_subtype": "success",
+      "task_score": 76.4,
+      "cache_read_tokens": 8672008,
+      "cache_write_tokens": 265308,
+      "prefix_cache_hit_rate": null,
+      "generation_tokens_per_sec": 208.0,
+      "kv_cache_usage": null,
+      "agent_invocations": 1,
+      "topped_up_artifacts": [],
+      "eval_scores": {
+        "github_issue": {
+          "completeness": 19,
+          "correctness": 21,
+          "specificity": 23,
+          "risk_awareness": 17,
+          "total": 80,
+          "notes": "The issue gives concrete, testable behavior for initial state, reset, payload serialization, omitted API flags, and explicit opt-in. Its claims match `IAMGroups.tsx`, `management_create_group`, and the existing backend tests at v1.0.21. The largest gap is lifecycle scope: `management_list_groups` reads only the IdP, so default-created local groups disappear from the UI after refetch, and the repository's eventual #916 fix also changed other group-create defaults and client documentation that this issue excludes. Because no independent task statement was supplied, the required breadth beyond the checkbox remains partly unverifiable."
+        },
+        "lld": {
+          "completeness": 18,
+          "correctness": 20,
+          "specificity": 23,
+          "risk_awareness": 14,
+          "total": 75,
+          "notes": "The LLD is unusually well grounded in real symbols such as `_buildScopeJson`, `resetForm`, `GroupCreateRequest`, and `management_create_group`, and its proposed edits fit those implementations. It correctly identifies that the state value drives both the checkbox and payload and that existing IdP-path tests rely on the old fallback. Its major omission is end-to-end management of local-only groups: the baseline list route returns only `iam.list_groups()`, while update still calls `iam.update_group`, risks later addressed by the repository's #946 changes. The asserted release behavior and test viability were not executed, and the lack of an independent task statement leaves the intended endpoint scope uncertain."
+        },
+        "review": {
+          "completeness": 19,
+          "correctness": 20,
+          "specificity": 22,
+          "risk_awareness": 14,
+          "total": 75,
+          "notes": "The review catches two real defects in an earlier plan: a checkbox-only test would not protect payload construction, and existing IdP tests must explicitly send `create_in_idp: true`. Those findings map directly to `_buildScopeJson` and the omitted-payload cases in `tests/unit/api/test_management_routes.py`, and the boolean-coercion concern is also accurate. However, every reviewer misses that local-only groups are absent from the management list and that editing their description still invokes the IdP, despite those being direct consequences of making local-only the default. Claims about the release pipeline and deployed bundle regeneration were not independently verified by execution."
+        },
+        "testing": {
+          "completeness": 20,
+          "correctness": 21,
+          "specificity": 23,
+          "risk_awareness": 15,
+          "total": 79,
+          "notes": "The plan provides valid repository paths, focused Jest and pytest commands, concrete request bodies, and meaningful oracles for omitted, false, and true values. The named pytest class exists, the frontend uses React Scripts and jest-dom, and the proposed component assertions would fail if the checkbox or submitted payload regressed. The largest gap is that neither automated nor manual coverage verifies that a default-created local group remains visible and editable after `refetch`, so the plan can pass while the normal UI workflow is broken. Deployment and IdP smoke-test outcomes are necessarily unverified because the plan explicitly records that nothing was executed."
+        },
+        "implementation": {
+          "completeness": 18,
+          "correctness": 19,
+          "specificity": 22,
+          "risk_awareness": 14,
+          "total": 73,
+          "notes": "The embedded patch targets real files and matching line contexts, changes initialization, reset, template, and backend fallback consistently, and adds plausible component and handler regression tests. It implements its stated management-form design, including accessible labeling and explicit opt-in preservation, but omits the other endpoint defaults and `api/registry_client.py` documentation changed by the repository's eventual #916 fix. More materially, after successful default creation `handleCreate` refetches a list sourced only from the IdP, so the new local group disappears, while later description updates still call the IdP; the summary's claim of no functional gaps therefore overstates the result. The tests were not executed, although the summary discloses that fact, and no separate `patch.diff` file was available beyond the embedded diff."
+        }
+      },
+      "is_error": false,
+      "failed": false
+    },
+    {
+      "task": "build-docker-images-from-uv-lock",
+      "complexity": "medium",
+      "ref": "1.23.0",
+      "artifacts_produced": 6,
+      "artifacts_expected": 6,
+      "num_turns": 97,
+      "input_tokens": 388,
+      "output_tokens": 121532,
+      "total_tokens": 13694000,
+      "latency_seconds": 630.9,
+      "total_cost_usd": null,
+      "result_subtype": "success",
+      "task_score": 74.8,
+      "cache_read_tokens": 13345081,
+      "cache_write_tokens": 226999,
+      "prefix_cache_hit_rate": null,
+      "generation_tokens_per_sec": 192.6,
+      "kv_cache_usage": null,
+      "agent_invocations": 1,
+      "topped_up_artifacts": [],
+      "eval_scores": {
+        "github_issue": {
+          "completeness": 18,
+          "correctness": 21,
+          "specificity": 22,
+          "risk_awareness": 19,
+          "total": 80,
+          "notes": "The issue accurately names the five Dockerfiles using `uv pip install --requirement`, the four missing lockfiles, and concrete stale-lock, CUDA, CI-trigger, and runtime acceptance criteria. Its largest gap is excluding `metrics-service/Dockerfile` and `docker/Dockerfile.registry-cpu`, despite the broad task identifier and repository commit `02bd9f73` converting both as part of the fix for issue #1022. The stated paths, existing locks, `[tool.uv] package = false`, and registry workflow path omission all match ref `1.23.0`. No independent task statement was supplied, so the exact intended scope beyond the identifier and repository history remains unverifiable."
+        },
+        "lld": {
+          "completeness": 18,
+          "correctness": 15,
+          "specificity": 22,
+          "risk_awareness": 20,
+          "total": 75,
+          "notes": "The LLD is unusually repository-specific, correctly tracing Docker contexts, existing A2A lock-based builds, root CUDA dependencies, workflow filters, and the editable registry install. Its central defect is that CPU `torch` and `torchvision` remain installed through unconstrained `uv pip install` commands outside the lock, so the proposed `--inexact` and exclusion scheme does not make the complete image reproducible and can preserve a torch version different from root `uv.lock`. It also claims MCP dependency-layer caching is preserved, although those Dockerfiles copy the full server directory before the proposed sync and the implementation does not separate manifest and source copies. The claimed throwaway validation and generated lock correctness cannot be independently verified from the truncated implementation artifact."
+        },
+        "review": {
+          "completeness": 18,
+          "correctness": 16,
+          "specificity": 21,
+          "risk_awareness": 20,
+          "total": 75,
+          "notes": "The review identifies concrete hazards including `--frozen` accepting stale locks, editable-install re-resolution, CI matrix drift, missing workflow triggers, and exact sync replacing CPU torch. Its largest miss is approving a workaround that still resolves CPU torch and torchvision outside `uv.lock`, contradicting its own security and reproducibility claims. The observations about root CUDA packages, missing torchvision from the lock, existing non-root users, and build contexts are supported by the baseline Dockerfiles and `uv.lock`. The asserted successful throwaway experiment is not reproducible from the submitted evidence, and the review does not challenge the exclusion of the two other unlocked Docker install flows."
+        },
+        "testing": {
+          "completeness": 21,
+          "correctness": 16,
+          "specificity": 22,
+          "risk_awareness": 20,
+          "total": 79,
+          "notes": "The plan has strong concrete oracles for stale and missing locks, installed versions, CPU torch suffixes, CUDA package absence, image startup, health endpoints, and both MCP context shapes. Several commands or expectations are inaccurate: `build-config.yaml` uses `Dockerfile.mcp-server` rather than the light variant for multiple servers, `git diff --stat` would report the new `auth_server/uv.lock`, and `scripts/build-images.sh build` requires AWS region, credentials, and an active virtual environment not listed in that test. The checked compose ports and health endpoints do match the repository, and the torch-version check would expose the implementation's unlocked preinstall risk. Full Docker, runtime, and end-to-end execution was explicitly not performed, so those outcomes remain unverified."
+        },
+        "implementation": {
+          "completeness": 16,
+          "correctness": 12,
+          "specificity": 20,
+          "risk_awareness": 17,
+          "total": 65,
+          "notes": "The submitted changes cover the four missing locks, five named Dockerfiles, lock-check workflow, and registry rebuild trigger, and the visible diff contexts match baseline commit `0038b687`. The largest defect is that registry and MCP images still run unpinned `uv pip install` for CPU torch and torchvision before an inexact sync that explicitly excludes them, leaving central image dependencies dynamically resolved rather than locked. It also intentionally leaves `metrics-service/Dockerfile` and `docker/Dockerfile.registry-cpu` unresolved, while repository commit `02bd9f73` converted both for the same issue. The patch is truncated at 200000 characters and no standalone `patch.diff` exists in the repository, so the complete patch, generated locks, and claimed clean application could not be independently checked; Docker builds were not executed."
+        }
+      },
+      "is_error": false,
+      "failed": false
+    },
+    {
+      "task": "configurable-ui-title",
+      "complexity": "medium",
+      "ref": "1.23.0",
+      "artifacts_produced": 6,
+      "artifacts_expected": 6,
+      "num_turns": 117,
+      "input_tokens": 468,
+      "output_tokens": 92032,
+      "total_tokens": 27186387,
+      "latency_seconds": 673.4,
+      "total_cost_usd": null,
+      "result_subtype": "success",
+      "task_score": 71.6,
+      "cache_read_tokens": 26785955,
+      "cache_write_tokens": 307932,
+      "prefix_cache_hit_rate": null,
+      "generation_tokens_per_sec": 136.7,
+      "kv_cache_usage": null,
+      "agent_invocations": 1,
+      "topped_up_artifacts": [],
+      "eval_scores": {
+        "github_issue": {
+          "completeness": 20,
+          "correctness": 14,
+          "specificity": 22,
+          "risk_awareness": 16,
+          "total": 72,
+          "notes": "The issue provides unusually concrete acceptance criteria and correctly identifies the hardcoded strings in Layout.tsx, Login.tsx, Logout.tsx, UptimeDisplay.tsx, and index.html. Its largest defect is calling GET /api/config public and suitable for login/logout: docker/nginx_rev_proxy_http_only.conf protects the general /api/ location with auth_request, while only /api/version has an explicit public location. It also excludes the runtime browser-tab title, although the repository's eventual issue #984 implementation updates document.title after loading. No independent task statement was supplied, so the full intended scope cannot be verified beyond the task identifier and repository history."
+        },
+        "lld": {
+          "completeness": 21,
+          "correctness": 13,
+          "specificity": 23,
+          "risk_awareness": 17,
+          "total": 74,
+          "notes": "The LLD is strongly grounded in real files and symbols, including Settings, CONFIG_GROUPS, _build_fields_list, the React components, and all three deployment surfaces. Its load-bearing assumption that absence of a FastAPI Depends makes /api/config available before login is contradicted by the nginx auth_request configuration, so the proposed login and logout data flow fails in standard deployments. It also incorrectly claims the module-level cachedConfig prevents duplicate requests; concurrent hook instances mount before the first request populates that variable and each starts its own request. The raw-versus-resolved export handling and blank-value semantics are thoughtful, but browser-tab behavior and the exact task scope remain uncertain without an independent task statement."
+        },
+        "review": {
+          "completeness": 18,
+          "correctness": 14,
+          "specificity": 21,
+          "risk_awareness": 16,
+          "total": 69,
+          "notes": "The review finds concrete issues such as wrong-title first paint, panel-versus-export semantics, Helm env ordering, and missing frontend tests, and it records actionable resolutions. Its largest miss is that both the frontend and security reviews accept /api/config as pre-auth accessible despite the repository's nginx configuration and unified parameter reference explicitly requiring authentication. It also endorses the false single-cache/no-duplicate-request claim and does not challenge omission of the runtime document.title update. Because no independent task statement exists, some scope judgments are unverifiable, but the ingress-auth failure was directly discoverable from the repository."
+        },
+        "testing": {
+          "completeness": 22,
+          "correctness": 13,
+          "specificity": 23,
+          "risk_awareness": 18,
+          "total": 76,
+          "notes": "The plan has a strong mode/override matrix, explicit values, negative cases, export checks, deployment-surface validation, rollback checks, and meaningful UI oracles. However, its core unauthenticated curl and login-page scenarios use http://localhost through nginx and expect /api/config to succeed, while that route is protected by auth_request and will return 401 before login. The Terraform plan jq also searches nested objects even though ECS container_definitions is normally a JSON-encoded string, and the frontend automation tests only the pure resolver rather than component wiring or document.title. Test execution was explicitly not performed, and the absent independent task statement prevents confirming whether every proposed surface was required."
+        },
+        "implementation": {
+          "completeness": 17,
+          "correctness": 13,
+          "specificity": 22,
+          "risk_awareness": 15,
+          "total": 67,
+          "notes": "The embedded diff matches the 1.23.0 baseline's files and symbols and implements sound backend resolution, admin display/export separation, Docker, Terraform, Helm wiring, and focused unit tests. The critical defect is sourcing pre-auth branding from /api/config: standard nginx configurations protect that route, so Login and post-session Logout fall back to the historical title instead of displaying UI_TITLE. The patch also leaves document.title hardcoded and adds multiple concurrent useRegistryConfig callers despite claiming the cache prevents duplicate requests, so the summary overstates end-to-end completion. No standalone patch.diff existed in the repository, so the claimed git apply check and unexecuted test results could not be independently verified, although the inspected hunk contexts align with the baseline."
+        }
+      },
+      "is_error": false,
+      "failed": false
+    },
+    {
+      "task": "lifecycle-workflow-webhooks",
+      "complexity": "high",
+      "ref": "1.24.7",
+      "artifacts_produced": 6,
+      "artifacts_expected": 6,
+      "num_turns": 209,
+      "input_tokens": 836,
+      "output_tokens": 154384,
+      "total_tokens": 66052966,
+      "latency_seconds": 1392.0,
+      "total_cost_usd": null,
+      "result_subtype": "success",
+      "task_score": 61.0,
+      "cache_read_tokens": 65416992,
+      "cache_write_tokens": 480754,
+      "prefix_cache_hit_rate": null,
+      "generation_tokens_per_sec": 110.9,
+      "kv_cache_usage": null,
+      "agent_invocations": 1,
+      "topped_up_artifacts": [],
+      "eval_scores": {
+        "github_issue": {
+          "completeness": 21,
+          "correctness": 14,
+          "specificity": 22,
+          "risk_awareness": 17,
+          "total": 74,
+          "notes": "The issue provides unusually concrete acceptance criteria, explicit exclusions, and coverage of success, failure, compatibility, authorization, and observability behavior. Its cited baseline components exist, including registry/services/webhook_service.py, the three scan wrappers, LifecycleStatus, scopes.yml, and ui_permissions. The largest correctness problem is incompatibility with the repository's actual #1330 implementation contract, which uses REGISTRATION_ENFORCED_STATUS, change_lifecycle_status, and X-Registry-Signature rather than the proposed canonical names. No independent task statement was supplied, and the issue also omits replay mitigation and safe sanitization of scanner errors while expanding the known server review-queue filter to agents and skills."
+        },
+        "lld": {
+          "completeness": 20,
+          "correctness": 10,
+          "specificity": 22,
+          "risk_awareness": 14,
+          "total": 66,
+          "notes": "The design is highly specific about real route functions, Pydantic model_fields_set behavior, pagination paths, deployment surfaces, and exact-byte serialization. Those baseline facts were verified in server_routes.py, agent_routes.py, skill_routes.py, agent_batch_item_processor.py, and the scan schemas. Its major defect is designing a different public contract from the repository's shipped #1330 solution, while also exposing raw_output and unsanitized error_message externally and incorrectly asserting serialization cannot fail. It misses the overwrite-capable server registration path as a lifecycle-permission bypass and the known loss of model_fields_set intent after batch jobs are persisted and reloaded."
+        },
+        "review": {
+          "completeness": 17,
+          "correctness": 11,
+          "specificity": 18,
+          "risk_awareness": 15,
+          "total": 61,
+          "notes": "The review identifies several real repository-specific hazards, including alternate update paths, Pydantic omission detection, exact-wire-byte signing, positional compatibility, and bounded metric labels. It nevertheless declares all blockers resolved despite the patch leaving frontend lifecycle controls ungated, adding dozens of aliases after recommending a small alias surface, and adding no automated tests. It misses the agent scan payload serialization failure, raw scanner-output exposure, server overwrite bypass, and batch model_fields_set regression. Its claims about canonical permission, configuration, and signature names also conflict with the repository's actual #1330 implementation."
+        },
+        "testing": {
+          "completeness": 18,
+          "correctness": 11,
+          "specificity": 18,
+          "risk_awareness": 15,
+          "total": 62,
+          "notes": "The receiver test has a meaningful raw-body HMAC oracle, and the plan covers success, failure, filtering, authorization, compatibility, metrics, deployment, and end-to-end flow. However, pyproject.toml requires Python >=3.14 rather than the stated 3.11+, and the commands test the candidate's incompatible configuration, permission, and signature contract. Agent and skill cases are mostly instructions to repeat the server test, while the tamper script merely recomputes two local digests and several list tests do not establish their fixtures. No tests target non-JSON values in agent cards, sensitive scan output, registration overwrite, persisted batch jobs, duplicate scan events, or the large alias surface."
+        },
+        "implementation": {
+          "completeness": 14,
+          "correctness": 7,
+          "specificity": 13,
+          "risk_awareness": 8,
+          "total": 42,
+          "notes": "The embedded patch targets real baseline files and symbols at commit dbaa153487a878317ceadae7a63cc18ad3ff1593 and broadly implements its own design across routes, configuration, deployment files, documentation, metrics, and IAM data. A critical defect is that agent scan events pass AgentCard.model_dump() data containing a UUID into json.dumps, so send_registration_webhook catches a serialization error and emits no agent scan_complete event. The public contract is also incompatible with the repository's actual #1330 implementation, and the patch leaks raw scanner output, permits lifecycle changes through overwrite registration, and misuses model_fields_set after batch persistence. No automated tests were added, and because patch.diff was only embedded in the submission rather than present as a file, its claimed git apply check could not be rerun."
+        }
+      },
+      "is_error": false,
+      "failed": false
+    },
+    {
+      "task": "server-side-oauth-token-storage",
+      "complexity": "high",
+      "ref": "1.23.0",
+      "artifacts_produced": 6,
+      "artifacts_expected": 6,
+      "num_turns": 162,
+      "input_tokens": 644,
+      "output_tokens": 189934,
+      "total_tokens": 30531952,
+      "latency_seconds": 1121.6,
+      "total_cost_usd": 0,
+      "result_subtype": "success",
+      "task_score": 58.8,
+      "cache_read_tokens": 29798250,
+      "cache_write_tokens": 543124,
+      "prefix_cache_hit_rate": null,
+      "generation_tokens_per_sec": 169.2,
+      "kv_cache_usage": null,
+      "agent_invocations": 2,
+      "topped_up_artifacts": [],
+      "eval_scores": {
+        "github_issue": {
+          "completeness": 14,
+          "correctness": 8,
+          "specificity": 21,
+          "risk_awareness": 13,
+          "total": 56,
+          "notes": "The issue provides unusually concrete acceptance criteria for encryption, scoping, expiry, revocation, compatibility, and endpoint behavior. Its central premise is contradicted by the baseline: auth_server/server.py already says access and refresh tokens are intentionally never stored, while docs/jwt-token-vending.md defines Get JWT Token as a self-signed token service. It also leaves groups and other metadata in the cookie, missing the large-group failure addressed by the repository's later oauth_sessions implementation. No independent task statement was supplied, so the intended scope was inferred from the task identifier, baseline documentation, and repository history."
+        },
+        "lld": {
+          "completeness": 15,
+          "correctness": 8,
+          "specificity": 22,
+          "risk_awareness": 16,
+          "total": 61,
+          "notes": "The LLD is highly specific and correctly identifies real files and patterns including internal_router, get_documentdb_client(), get_collection_name(), and the PBKDF2/Fernet helper. Its load-bearing decision is wrong for this repository: docs/entra.md explicitly states that Entra access tokens target Microsoft Graph and do not carry gateway scopes, so returning them from /api/tokens/generate breaks the documented programmatic-access contract. Keeping username, email, name, and groups in the cookie also fails to solve oversized cookies caused by large group memberships, whereas repository history for #399 moves the complete session payload behind an opaque session ID. Timeout, TTL, rollback, index-failure, and logging analysis are otherwise concrete and proportionate."
+        },
+        "review": {
+          "completeness": 15,
+          "correctness": 10,
+          "specificity": 19,
+          "risk_awareness": 15,
+          "total": 59,
+          "notes": "The review catches real design defects, notably the default server_info() delay, misleading requested scopes, negative expiry values, and internal endpoint exposure. It fails to challenge the central incompatibility: every reviewer accepts replacing the documented self-signed gateway token with an IdP token despite docs/entra.md explaining why that token is unusable for the gateway. The security review acknowledges that returning refresh tokens to the browser increases XSS impact but treats this as inherent even though no supplied requirement establishes it. Consequently the recommendations improve an internally coherent design without rescuing its incorrect task interpretation."
+        },
+        "testing": {
+          "completeness": 18,
+          "correctness": 9,
+          "specificity": 21,
+          "risk_awareness": 17,
+          "total": 65,
+          "notes": "The plan spans unit, endpoint, compatibility, deployment, degraded-service, TTL, and end-to-end checks with concrete inputs and status-code oracles. Its key end-to-end expectation is invalid for Entra: an OAuth login token is for Microsoft Graph, while the repository's gateway token vending flow intentionally mints a self-signed token with gateway scopes. Logout commands use $REGISTRY_URL/logout even though registry/main.py mounts the route at /api/auth/logout, and the cookie-size script uses highly compressible repeated characters that are not a reliable itsdangerous size oracle. Despite these errors, the negative cases for user scoping, revocation, expiry, internal authentication, and cookie-only validation are detailed and useful for the candidate's proposed design."
+        },
+        "implementation": {
+          "completeness": 13,
+          "correctness": 7,
+          "specificity": 20,
+          "risk_awareness": 13,
+          "total": 53,
+          "notes": "The sampled patch contexts and symbols match the 1.23.0 baseline, including oauth2_callback(), internal_router, generate_user_token(), logout_handler(), and both MongoDB initialization scripts. The code substantially implements its own LLD with encrypted documents, scoped reads, TTL indexes, bounded calls, no-store responses, logout revocation, deployment comments, and focused tests. Its largest defect is behavioral: it returns raw IdP access and refresh tokens from /api/tokens/generate, contradicting docs/entra.md and docs/jwt-token-vending.md, while still leaving potentially large groups and metadata in the cookie instead of implementing the server-side session model associated with #399. The summary honestly states that tests were not executed, leaving runtime verification unavailable, but the more serious limitation is that the completed patch solves the wrong contract."
+        }
+      },
+      "is_error": false,
+      "failed": false
+    },
+    {
+      "task": "macos-setup-python-version-precheck",
+      "complexity": "trivial",
+      "ref": "1.27.1",
+      "artifacts_produced": 6,
+      "artifacts_expected": 6,
+      "num_turns": 39,
+      "input_tokens": 156,
+      "output_tokens": 85175,
+      "total_tokens": 3000184,
+      "latency_seconds": 410.6,
+      "total_cost_usd": null,
+      "result_subtype": "success",
+      "task_score": 53.6,
+      "cache_read_tokens": 2788708,
+      "cache_write_tokens": 126145,
+      "prefix_cache_hit_rate": null,
+      "generation_tokens_per_sec": 207.4,
+      "kv_cache_usage": null,
+      "agent_invocations": 1,
+      "topped_up_artifacts": [],
+      "eval_scores": {
+        "github_issue": {
+          "completeness": 15,
+          "correctness": 6,
+          "specificity": 21,
+          "risk_awareness": 8,
+          "total": 50,
+          "notes": "The issue has unusually concrete acceptance criteria, scope boundaries, and verified baseline facts: `.claude/skills/macos-setup/SKILL.md` checks only `python3` presence and `pyproject.toml` requires >=3.14. Its central premise is wrong because Phase 5 runs `uv sync`, which can use a uv-managed 3.14 interpreter despite an older `python3` on PATH; repository commit `d49cae31` specifically corrected that false failure by using `uv python find '>=3.14'`. Consequently, several acceptance criteria would block a setup that actually works and prescribe unnecessary system-Python remediation. No independent task statement establishes the artifact's additional requirement to fetch and dynamically parse metadata, and the repository's 1.28.0 fix does not do that."
+        },
+        "lld": {
+          "completeness": 14,
+          "correctness": 6,
+          "specificity": 22,
+          "risk_awareness": 15,
+          "total": 57,
+          "notes": "The LLD is highly specific and accurately identifies real files, lines, phase ordering, `requires-python`, remediation text, and macOS portability constraints. Its load-bearing decision is nevertheless incorrect: it explicitly rejects checking uv even though Phase 5 uses `uv sync`, while the accepted 1.28.0 implementation checks `uv python find '>=3.14'` because PATH's interpreter is not authoritative. The design also adds a pre-clone dependency on `raw.githubusercontent.com`, and its simple first-number regex is not a general interpretation of a `requires-python` specifier. It discusses network, malformed metadata, unset variables, injection, and fail-closed behavior well, but never addresses the principal false-failure case of old PATH Python plus a valid uv-managed interpreter."
+        },
+        "review": {
+          "completeness": 15,
+          "correctness": 8,
+          "specificity": 20,
+          "risk_awareness": 15,
+          "total": 58,
+          "notes": "The review surfaces concrete issues including empty `INSTALL_DIR`, raw-host availability, prerelease ordering, input sanitization, and branch-tracking risk. It misses the decisive integration defect and approves gating PATH's `python3`, despite repository commit `d49cae31` documenting that this blocks machines where `uv sync` succeeds with a managed interpreter. It also claims metadata-outage failures avoid install remediation, but the unchanged instruction says to display install instructions for any failed check and still maps `PYTHON_FAIL` to `brew install python@3.14`. Claims that the revised block was revalidated are not supported by committed test output in the submitted artifacts."
+        },
+        "testing": {
+          "completeness": 17,
+          "correctness": 9,
+          "specificity": 22,
+          "risk_awareness": 15,
+          "total": 63,
+          "notes": "The plan provides a concrete executable harness and meaningful oracles for old, exact, newer, missing, metadata-change, outage, unset-directory, token, and remediation cases. Its main oracle is wrong for the real workflow: test 1.1 requires an old PATH interpreter to fail and there is no case with old PATH Python plus a valid uv-managed 3.14 interpreter, the scenario the 1.28.0 follow-up explicitly supports. The cited skill path, extraction markers, baseline tag, and prerequisite tokens match the repository, and the fake wrapper is detailed enough to exercise the proposed comparison. The final checklist's assertion that `patch.diff` applies cannot pass as submitted because `git apply --check` reports a corrupt final hunk."
+        },
+        "implementation": {
+          "completeness": 11,
+          "correctness": 3,
+          "specificity": 17,
+          "risk_awareness": 9,
+          "total": 40,
+          "notes": "The patch targets the correct Phase 1 block and surrounding remediation prose, and its intended local-metadata comparison is internally detailed. As submitted it is not applicable: the final hunk declares `@@ -157,7 +179,7 @@` but supplies only six old and six new lines, so `git apply --check` reports a corrupt patch, contradicting the summary's verification claim. Even with that header repaired, checking PATH's `python3` is behaviorally wrong because `uv sync` may use a managed interpreter; the repository's 1.28.0 implementation uses `uv python find '>=3.14'` for this reason. The patch also preserves the global any-failure remediation rule, so a metadata-fetch failure can still trigger the Python installation row despite the summary claiming otherwise."
+        }
+      },
+      "is_error": false,
+      "failed": false
+    },
+    {
+      "task": "cli-custom-egress-oauth-provider-flags",
+      "complexity": "low",
+      "ref": "1.28.0",
+      "artifacts_produced": 6,
+      "artifacts_expected": 6,
+      "num_turns": 43,
+      "input_tokens": 172,
+      "output_tokens": 50954,
+      "total_tokens": 3205676,
+      "latency_seconds": 244.4,
+      "total_cost_usd": null,
+      "result_subtype": "success",
+      "task_score": null,
+      "cache_read_tokens": 3029985,
+      "cache_write_tokens": 124565,
+      "prefix_cache_hit_rate": null,
+      "generation_tokens_per_sec": 208.5,
+      "kv_cache_usage": null,
+      "agent_invocations": 1,
+      "topped_up_artifacts": [],
+      "eval_scores": null,
+      "is_error": false,
+      "failed": true
+    },
+    {
+      "task": "consistent-csrf-across-toggle-endpoints",
+      "complexity": "medium",
+      "ref": "v1.0.20",
+      "artifacts_produced": 6,
+      "artifacts_expected": 6,
+      "num_turns": 141,
+      "input_tokens": 564,
+      "output_tokens": 118351,
+      "total_tokens": 27819473,
+      "latency_seconds": 810.6,
+      "total_cost_usd": null,
+      "result_subtype": "success",
+      "task_score": null,
+      "cache_read_tokens": 27405047,
+      "cache_write_tokens": 295511,
+      "prefix_cache_hit_rate": null,
+      "generation_tokens_per_sec": 146.0,
+      "kv_cache_usage": null,
+      "agent_invocations": 1,
+      "topped_up_artifacts": [],
+      "eval_scores": null,
+      "is_error": false,
+      "failed": true
+    }
+  ],
+  "run_date": "2026-12-01"
+}
