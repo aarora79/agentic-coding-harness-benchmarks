@@ -1,0 +1,154 @@
+{
+  "task": "nginx-location-trailing-slash-route-hijack",
+  "repo": "https://github.com/agentic-community/mcp-gateway-registry",
+  "ref": "1.27.1",
+  "complexity": "medium",
+  "tags": [
+    "bug",
+    "security",
+    "nginx",
+    "routing",
+    "auth",
+    "python",
+    "fixed-in-1.28.0"
+  ],
+  "model": "us.amazon.ergo-1.0",
+  "model_slug": "ergo-1.0",
+  "agent": "strands",
+  "skill": "swe3",
+  "provider": "bedrock",
+  "endpoint": null,
+  "aws_region": "us-east-1",
+  "serving": {
+    "instance_type": "t3.medium",
+    "tensor_parallel_size": null,
+    "precision": null,
+    "context_window": null
+  },
+  "artifacts_produced": 6,
+  "artifacts_expected": 6,
+  "generation_tokens_per_sec": 126.6,
+  "token_accounting_warning": null,
+  "prompt_token_reconciliation": null,
+  "metrics": {
+    "note": "Headline metrics as reported by the model API (claude -p); there is no vLLM server for this provider, so no server-side cache telemetry.",
+    "input_tokens": 468,
+    "output_tokens": 109861,
+    "cache_read_tokens": 19485107,
+    "cache_write_tokens": 270328,
+    "total_tokens": 19865764,
+    "total_cost_usd": null,
+    "latency_seconds": 868.1,
+    "num_turns": 117,
+    "generation_tokens_per_sec": 126.6,
+    "sources": {
+      "input_tokens": "strands_api.usage.input",
+      "output_tokens": "strands_api.usage.output",
+      "cache_read_tokens": "strands_api.usage.cache_read_input_tokens",
+      "cache_write_tokens": "strands_api.usage.cache_creation_input_tokens",
+      "total_tokens": "total tokens processed once each (issue #136): input + output, plus cache_read + cache_write ONLY when the cache is additive (not a partition of input). An agent with disjoint counts declares that instead of being detected (issue #183).",
+      "total_cost_usd": "null (self-hosted: no per-token bill; cost is hardware-derived)",
+      "latency_seconds": "harness wall-clock (or strands_api.duration_ms)",
+      "num_turns": "strands_api.num_turns",
+      "generation_tokens_per_sec": "derived: output_tokens / latency_seconds"
+    }
+  },
+  "input_tokens": 468,
+  "output_tokens": 109861,
+  "latency_seconds": 868.1,
+  "num_turns": 117,
+  "total_cost_usd": null,
+  "is_error": false,
+  "result_subtype": "success",
+  "cache_read_tokens": 19485107,
+  "cache_creation_tokens": 270328,
+  "run_started_at": "2026-12-01T19:57:04.010001Z",
+  "run_ended_at": "2026-12-01T20:11:32.074081Z",
+  "metrics_that_matter": {
+    "note": "Headline metrics as reported by the model API (claude -p); there is no vLLM server for this provider, so no server-side cache telemetry.",
+    "input_tokens": 468,
+    "output_tokens": 109861,
+    "cache_read_tokens": 19485107,
+    "cache_write_tokens": 270328,
+    "total_tokens": 19865764,
+    "total_cost_usd": null,
+    "latency_seconds": 868.1,
+    "num_turns": 117,
+    "generation_tokens_per_sec": 126.6,
+    "sources": {
+      "input_tokens": "strands_api.usage.input",
+      "output_tokens": "strands_api.usage.output",
+      "cache_read_tokens": "strands_api.usage.cache_read_input_tokens",
+      "cache_write_tokens": "strands_api.usage.cache_creation_input_tokens",
+      "total_tokens": "total tokens processed once each (issue #136): input + output, plus cache_read + cache_write ONLY when the cache is additive (not a partition of input). An agent with disjoint counts declares that instead of being detected (issue #183).",
+      "total_cost_usd": "null (self-hosted: no per-token bill; cost is hardware-derived)",
+      "latency_seconds": "harness wall-clock (or strands_api.duration_ms)",
+      "num_turns": "strands_api.num_turns",
+      "generation_tokens_per_sec": "derived: output_tokens / latency_seconds"
+    }
+  },
+  "evaluation": {
+    "task": "nginx-location-trailing-slash-route-hijack",
+    "model": "us.amazon.ergo-1.0",
+    "scores": {
+      "github_issue": {
+        "completeness": 21,
+        "correctness": 19,
+        "specificity": 23,
+        "risk_awareness": 17,
+        "total": 80,
+        "notes": "The issue accurately identifies `_create_location_block`, nginx raw-prefix behavior, the static `^~` guards, and startup regeneration in `registry/main.py`, with unusually testable acceptance criteria. Its largest gap is treating every normalized path as safe: the baseline permits `/`, which becomes a gateway-wide `location /`, and paths such as `/api` can collide with existing static locations after normalization. The repository's tagged 1.28.0 fix, commit `d4e558c6`, establishes trailing-slash normalization but not the candidate's exact redirect and non-GET rewrite requirements. Because no independent task statement was supplied, those additional behaviors cannot be verified as original requirements."
+      },
+      "lld": {
+        "completeness": 20,
+        "correctness": 15,
+        "specificity": 23,
+        "risk_awareness": 18,
+        "total": 76,
+        "notes": "The LLD is highly repository-specific and correctly traces `_render_config_impl`, `_create_location_block`, `_write_and_validate_config`, `ServerInfo._validate_path`, and the startup generation path. Its largest correctness defect is explicitly normalizing `/` or an empty string to `/`; the baseline validator allows a slashes-only path, while the templates already contain `location /`, so the resulting config can duplicate or hijack the gateway catch-all. Dedupe only covers healthy MCP records and does not detect collisions with static locations such as `{{ROOT_PATH}}/api/` or separately generated virtual and agent locations. The method-preservation claim for `rewrite ... last` is reasonable, but real nginx parsing could not be verified because the repository environment has no nginx binary."
+      },
+      "review": {
+        "completeness": 20,
+        "correctness": 20,
+        "specificity": 22,
+        "risk_awareness": 20,
+        "total": 82,
+        "notes": "The review surfaces two real, consequential issues: normalized `/a` and `/a/` duplicates, and bare-path POST compatibility for `append_mcp_path=false`, which is documented in `docs/connection-methods/client-id.md`. It gives concrete resolutions in `_render_config_impl` and the generated exact location rather than merely approving the design. However, none of the reviewers catches the slashes-only root case or collisions with existing static locations, despite those being capable of failing `nginx -t` and retaining the vulnerable prior config. The SRE assertion that registry and nginx share one container or task is not universally established; `_write_and_validate_config` explicitly supports split deployments through `NGINX_CONFIG_VALIDATION_REQUIRED`."
+      },
+      "testing": {
+        "completeness": 21,
+        "correctness": 17,
+        "specificity": 22,
+        "risk_awareness": 18,
+        "total": 78,
+        "notes": "The plan provides concrete unit, configuration-generation, HTTP, compatibility, deployment, and rollback checks with meaningful assertions for `/a/`, sibling routes, dedupe, and bare POST behavior. It omits the critical `/`, `//`, and static-location collision cases, while its normalization test positively enshrines empty and root paths as `/`. The E2E cleanup uses nonexistent `DELETE /api/servers/a`; this repository exposes `POST /api/servers/remove` with a form path, and `|| true` masks that command failure. Functional nginx and curl checks remain unverified because they were not executed and nginx is unavailable in the judging environment."
+      },
+      "implementation": {
+        "completeness": 18,
+        "correctness": 15,
+        "specificity": 21,
+        "risk_awareness": 14,
+        "total": 68,
+        "notes": "The patch targets the exact baseline blobs (`71007f8` and `4af8ba1`), its contexts and symbols exist, and it implements the described trailing-slash routing, bare-method handling, deterministic MCP dedupe, and focused tests. For normal paths such as `/a`, it removes the hijacking prefix while preserving `/a/mcp` and `/a/sse`, and the summary honestly states that tests were not run. The major defect is `_normalize_mcp_location_path('/') == '/'`: a persisted root path emits the template's second `location /`, while paths such as `/api` or `/validate` can create duplicate static locations that MCP-only dedupe cannot detect. These cases can make validation restore the old vulnerable config, so the implementation's claim of complete design compliance does not resolve its most serious deployment risk."
+      }
+    },
+    "task_score": 76.8,
+    "verdict": "The submission is unusually concrete and largely correct for ordinary server paths, but its unhandled root and cross-generator location collisions can produce invalid nginx configuration and undermine the security fix.",
+    "judge": {
+      "model": "openai.gpt-5.6-sol",
+      "provider": "codex-exec",
+      "repo_grounded": true,
+      "evaluated_at": "2026-12-01T23:27:35.664667Z",
+      "repo_ref": "1.27.1",
+      "reasoning_effort": "high",
+      "token_usage": {
+        "input_tokens": 836891,
+        "cached_input_tokens": 725160,
+        "cache_write_input_tokens": 111709,
+        "output_tokens": 10743,
+        "reasoning_output_tokens": 5305
+      },
+      "duration_ms": 140370
+    }
+  }
+}

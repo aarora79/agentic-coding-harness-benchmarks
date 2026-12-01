@@ -1,0 +1,64 @@
+{
+  "task": "macos-setup-python-version-precheck",
+  "model": "us.amazon.ergo-1.0",
+  "scores": {
+    "github_issue": {
+      "completeness": 15,
+      "correctness": 6,
+      "specificity": 21,
+      "risk_awareness": 8,
+      "total": 50,
+      "notes": "The issue has unusually concrete acceptance criteria, scope boundaries, and verified baseline facts: `.claude/skills/macos-setup/SKILL.md` checks only `python3` presence and `pyproject.toml` requires >=3.14. Its central premise is wrong because Phase 5 runs `uv sync`, which can use a uv-managed 3.14 interpreter despite an older `python3` on PATH; repository commit `d49cae31` specifically corrected that false failure by using `uv python find '>=3.14'`. Consequently, several acceptance criteria would block a setup that actually works and prescribe unnecessary system-Python remediation. No independent task statement establishes the artifact's additional requirement to fetch and dynamically parse metadata, and the repository's 1.28.0 fix does not do that."
+    },
+    "lld": {
+      "completeness": 14,
+      "correctness": 6,
+      "specificity": 22,
+      "risk_awareness": 15,
+      "total": 57,
+      "notes": "The LLD is highly specific and accurately identifies real files, lines, phase ordering, `requires-python`, remediation text, and macOS portability constraints. Its load-bearing decision is nevertheless incorrect: it explicitly rejects checking uv even though Phase 5 uses `uv sync`, while the accepted 1.28.0 implementation checks `uv python find '>=3.14'` because PATH's interpreter is not authoritative. The design also adds a pre-clone dependency on `raw.githubusercontent.com`, and its simple first-number regex is not a general interpretation of a `requires-python` specifier. It discusses network, malformed metadata, unset variables, injection, and fail-closed behavior well, but never addresses the principal false-failure case of old PATH Python plus a valid uv-managed interpreter."
+    },
+    "review": {
+      "completeness": 15,
+      "correctness": 8,
+      "specificity": 20,
+      "risk_awareness": 15,
+      "total": 58,
+      "notes": "The review surfaces concrete issues including empty `INSTALL_DIR`, raw-host availability, prerelease ordering, input sanitization, and branch-tracking risk. It misses the decisive integration defect and approves gating PATH's `python3`, despite repository commit `d49cae31` documenting that this blocks machines where `uv sync` succeeds with a managed interpreter. It also claims metadata-outage failures avoid install remediation, but the unchanged instruction says to display install instructions for any failed check and still maps `PYTHON_FAIL` to `brew install python@3.14`. Claims that the revised block was revalidated are not supported by committed test output in the submitted artifacts."
+    },
+    "testing": {
+      "completeness": 17,
+      "correctness": 9,
+      "specificity": 22,
+      "risk_awareness": 15,
+      "total": 63,
+      "notes": "The plan provides a concrete executable harness and meaningful oracles for old, exact, newer, missing, metadata-change, outage, unset-directory, token, and remediation cases. Its main oracle is wrong for the real workflow: test 1.1 requires an old PATH interpreter to fail and there is no case with old PATH Python plus a valid uv-managed 3.14 interpreter, the scenario the 1.28.0 follow-up explicitly supports. The cited skill path, extraction markers, baseline tag, and prerequisite tokens match the repository, and the fake wrapper is detailed enough to exercise the proposed comparison. The final checklist's assertion that `patch.diff` applies cannot pass as submitted because `git apply --check` reports a corrupt final hunk."
+    },
+    "implementation": {
+      "completeness": 11,
+      "correctness": 3,
+      "specificity": 17,
+      "risk_awareness": 9,
+      "total": 40,
+      "notes": "The patch targets the correct Phase 1 block and surrounding remediation prose, and its intended local-metadata comparison is internally detailed. As submitted it is not applicable: the final hunk declares `@@ -157,7 +179,7 @@` but supplies only six old and six new lines, so `git apply --check` reports a corrupt patch, contradicting the summary's verification claim. Even with that header repaired, checking PATH's `python3` is behaviorally wrong because `uv sync` may use a managed interpreter; the repository's 1.28.0 implementation uses `uv python find '>=3.14'` for this reason. The patch also preserves the global any-failure remediation rule, so a metadata-fetch failure can still trigger the Python installation row despite the summary claiming otherwise."
+    }
+  },
+  "task_score": 53.6,
+  "verdict": "The artifacts are concrete and repository-aware, but they choose the wrong interpreter authority for the setup workflow and submit a malformed patch that cannot be applied.",
+  "judge": {
+    "model": "openai.gpt-5.6-sol",
+    "provider": "codex-exec",
+    "repo_grounded": true,
+    "evaluated_at": "2026-12-01T23:25:15.264743Z",
+    "repo_ref": "1.27.1",
+    "reasoning_effort": "high",
+    "token_usage": {
+      "input_tokens": 261457,
+      "cached_input_tokens": 204828,
+      "cache_write_input_tokens": 56617,
+      "output_tokens": 10089,
+      "reasoning_output_tokens": 5105
+    },
+    "duration_ms": 121090
+  }
+}
