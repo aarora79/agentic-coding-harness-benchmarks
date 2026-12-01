@@ -74,21 +74,22 @@ PRICES: dict[str, dict[str, float]] = {
         "input": 0.1545,
         "output": 0.6180,
     },
-    # Amazon Ergo 1.0 -- Standard tier, supplied by the maintainer on
-    # 2026-12-01 (its release day), not read from the Price List API. Same
-    # layout as the Anthropic rows: the plain key is the US Regional rate, which
-    # the ``us.`` inference profile pays, and the ``global.`` key is the
-    # cross-region rate, 10% lower. Ergo accepts only inference profiles, so a
-    # bare id never reaches Bedrock. No cache_write key: no cache-write rate was
-    # published with it, so a run that reports cache writes gets a null cost
-    # rather than an understated one.
+    # Amazon Ergo 1.0 -- Standard tier, from the Amazon Bedrock pricing page
+    # table on 2026-12-01 (its release day), not the Price List API. Same layout
+    # as the Anthropic rows: the plain key is the US CRIS rate, which the ``us.``
+    # inference profile pays, and the ``global.`` key is the Global CRIS rate,
+    # 10% lower. Ergo accepts only inference profiles, so a bare id never
+    # reaches Bedrock. Cache write is the 30-minute TTL rate, 1.25x input. Flex
+    # publishes the same rates.
     "amazon.ergo-1.0": {
         "input": 1.10,
+        "cache_write": 1.375,
         "cache_read": 0.033,
         "output": 3.30,
     },
     "global.amazon.ergo-1.0": {
         "input": 1.00,
+        "cache_write": 1.25,
         "cache_read": 0.03,
         "output": 3.00,
     },

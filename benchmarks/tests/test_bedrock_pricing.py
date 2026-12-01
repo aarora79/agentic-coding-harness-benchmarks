@@ -105,9 +105,14 @@ class CostUsdTest(unittest.TestCase):
             places=6,
         )
 
-    def test_ergo_cache_writes_without_a_rate_return_none(self) -> None:
-        self.assertIsNone(
-            cost_usd("us.amazon.ergo-1.0", 1000, 1000, cache_write_tokens=500)
+    def test_ergo_cache_writes_bill_at_the_30_minute_rate(self) -> None:
+        # 1M cache-write tokens: $1.375 on the us. profile, $1.25 on global.
+        self.assertEqual(
+            (
+                cost_usd("us.amazon.ergo-1.0", 0, 0, cache_write_tokens=1_000_000),
+                cost_usd("global.amazon.ergo-1.0", 0, 0, cache_write_tokens=1_000_000),
+            ),
+            (1.375, 1.25),
         )
 
     def test_prices_carry_an_as_of_date(self) -> None:
