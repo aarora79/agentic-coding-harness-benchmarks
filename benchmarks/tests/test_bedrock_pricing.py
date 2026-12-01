@@ -82,6 +82,39 @@ class CostUsdTest(unittest.TestCase):
             cost_usd("qwen.qwen3-coder-30b-a3b", 1000, 1000, cache_write_tokens=500)
         )
 
+    def test_ergo_us_profile_pays_the_regional_rate(self) -> None:
+        # 1M each of input, output and cache read: $1.10 + $3.30 + $0.033.
+        self.assertAlmostEqual(
+            cost_usd(
+                "us.amazon.ergo-1.0", 1_000_000, 1_000_000, cache_read_tokens=1_000_000
+            ),
+            4.433,
+            places=6,
+        )
+
+    def test_ergo_global_profile_pays_the_cross_region_rate(self) -> None:
+        # 1M each of input, output and cache read: $1.00 + $3.00 + $0.03.
+        self.assertAlmostEqual(
+            cost_usd(
+                "global.amazon.ergo-1.0",
+                1_000_000,
+                1_000_000,
+                cache_read_tokens=1_000_000,
+            ),
+            4.03,
+            places=6,
+        )
+
+    def test_ergo_cache_writes_bill_at_the_30_minute_rate(self) -> None:
+        # 1M cache-write tokens: $1.375 on the us. profile, $1.25 on global.
+        self.assertEqual(
+            (
+                cost_usd("us.amazon.ergo-1.0", 0, 0, cache_write_tokens=1_000_000),
+                cost_usd("global.amazon.ergo-1.0", 0, 0, cache_write_tokens=1_000_000),
+            ),
+            (1.375, 1.25),
+        )
+
     def test_prices_carry_an_as_of_date(self) -> None:
         # Rates move; an undated table cannot be audited against the source.
         self.assertRegex(PRICES_AS_OF, r"^\d{4}-\d{2}-\d{2}$")
@@ -115,7 +148,9 @@ class AnthropicRatesTest(unittest.TestCase):
 
     def test_every_claude_row_has_a_global_twin(self) -> None:
         regional = {k for k in PRICES if k.startswith("anthropic.")}
-        global_ = {k[len("global.") :] for k in PRICES if k.startswith("global.")}
+        global_ = {
+            k[len("global.") :] for k in PRICES if k.startswith("global.anthropic.")
+        }
         self.assertEqual(regional, global_)
 
     def test_every_claude_row_prices_the_cache(self) -> None:

@@ -14,6 +14,6 @@
 
 | Task | Artifacts | Turns | Prefix-cache | Cost (est $) | Judge score |
 |---|---|---|---|---|---|
-| add-contributing-guide | 6/6 | 15 | -- | -- | 83.4 |
+| add-contributing-guide | 6/6 | 15 | -- | 0.14 | 83.4 |
 
-Mean over the 1 completed tasks: 83.4 (mean cost $None). A 0-score task is a model failure (missing artifacts) and is excluded from the means, pending investigation. Cost is a token-based estimate for self-hosted models.
+Mean over the 1 completed tasks: 83.4 (mean cost $0.14). A 0-score task is a model failure (missing artifacts) and is excluded from the means, pending investigation. Cost is a token-based estimate for self-hosted models.
