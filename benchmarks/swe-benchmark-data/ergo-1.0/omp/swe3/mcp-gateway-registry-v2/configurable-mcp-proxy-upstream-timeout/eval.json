@@ -1,0 +1,64 @@
+{
+  "task": "configurable-mcp-proxy-upstream-timeout",
+  "model": "us.amazon.ergo-1.0",
+  "scores": {
+    "github_issue": {
+      "completeness": 23,
+      "correctness": 22,
+      "specificity": 24,
+      "risk_awareness": 21,
+      "total": 90,
+      "notes": "The issue precisely defines the timeout, default, floor, deployment surfaces, testable acceptance criteria, and explicit non-goals. Its named integration points align with the submitted baseline context, including the `AsyncClient(timeout=30.0)` call and sibling proxy setting. Its main omission is the worker-occupancy impact of large values and the distinction between startup validation and helper clamping. No independent task statement was supplied, so the claimed production incidents and exact intended surface area could not be independently confirmed."
+    },
+    "lld": {
+      "completeness": 23,
+      "correctness": 18,
+      "specificity": 23,
+      "risk_awareness": 22,
+      "total": 86,
+      "notes": "The design commits to concrete files, data flow, compatibility behavior, error handling, Terraform validation, rollout, and operational tradeoffs. Its largest correctness defect is the Helm template's direct `b64enc` call: the proposed numeric `--set app.mcpProxyTimeoutSeconds=120` override can produce a non-string value and requires conversion before encoding. It also does not demonstrate how the registry-hosted admin configuration route observes an environment value wired only to the auth-server, making the effective-source-of-truth claim unsupported. Exact line and applicability claims could not be independently checked because the repository shell failed before executing read-only commands."
+    },
+    "review": {
+      "completeness": 22,
+      "correctness": 19,
+      "specificity": 22,
+      "risk_awareness": 23,
+      "total": 86,
+      "notes": "The review identifies substantive issues such as proving constructor wiring, validating direct Terraform module consumers, documenting worker occupancy, and distinguishing startup rejection from runtime clamping. Its recommendations are prioritized and were concretely incorporated into the revised design and tests. However, it misses the numeric Helm override problem and explicitly endorses direct `b64enc`, while also accepting the unproven admin-config effective-value claim. The claimed sibling behavior and complete resolution could not be fully verified against the local source because repository command execution was unavailable."
+    },
+    "testing": {
+      "completeness": 23,
+      "correctness": 17,
+      "specificity": 22,
+      "risk_awareness": 21,
+      "total": 83,
+      "notes": "The plan covers helper behavior, settings validation, actual `httpx.AsyncClient` wiring, compatibility, deployment rendering, rollback, and a meaningful long-running-call oracle. The endpoint-level test asserting `timeout == 42.0` is particularly valuable because it catches a correct but unused helper. The earlier fake-client example never invokes the handler, and the Helm command using numeric `--set` is likely to fail at direct `b64enc`; the admin-config and E2E commands also rely on response shape, routing, and authentication details not established in the plan. The referenced test helpers and commands could not be independently verified in the local tree due the repository-shell failure."
+    },
+    "implementation": {
+      "completeness": 23,
+      "correctness": 18,
+      "specificity": 23,
+      "risk_awareness": 19,
+      "total": 83,
+      "notes": "The patch implements the core behavior end to end: a bounded settings field, reader helper, request-path substitution, configuration surfaces, documentation, and focused unit tests. The submitted contexts are internally consistent around `_read_mcp_proxy_max_body_bytes`, `mcp_proxy`, `CONFIG_GROUPS`, and the Terraform module wiring. The largest defect is `MCP_PROXY_TIMEOUT_SECONDS: {{ .Values.app.mcpProxyTimeoutSeconds | b64enc | quote }}`, which is not type-safe for numeric Helm overrides despite the testing plan requiring exactly that usage; the summary therefore overstates that every deployment surface is complete. The summary honestly reports that tests were not run, but patch applicability and surrounding-source compatibility could not be independently confirmed because read-only shell commands failed before execution."
+    }
+  },
+  "task_score": 85.6,
+  "verdict": "This is a strong and largely implementation-ready submission, with the main material limitation being broken type handling for numeric Helm overrides and incomplete independent source verification.",
+  "judge": {
+    "model": "openai.gpt-5.6-sol",
+    "provider": "codex-exec",
+    "repo_grounded": true,
+    "evaluated_at": "2026-12-02T04:26:21.526528Z",
+    "repo_ref": "1.25.0",
+    "reasoning_effort": "high",
+    "token_usage": {
+      "input_tokens": 187631,
+      "cached_input_tokens": 111128,
+      "cache_write_input_tokens": 37603,
+      "output_tokens": 9218,
+      "reasoning_output_tokens": 7753
+    },
+    "duration_ms": 104252
+  }
+}

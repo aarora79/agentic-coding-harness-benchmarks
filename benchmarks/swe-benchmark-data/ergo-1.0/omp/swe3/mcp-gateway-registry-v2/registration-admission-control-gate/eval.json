@@ -1,0 +1,64 @@
+{
+  "task": "registration-admission-control-gate",
+  "model": "us.amazon.ergo-1.0",
+  "scores": {
+    "github_issue": {
+      "completeness": 22,
+      "correctness": 18,
+      "specificity": 23,
+      "risk_awareness": 21,
+      "total": 84,
+      "notes": "The issue provides a detailed contract, configuration defaults, failure semantics, security rules, and testable acceptance criteria. Its largest correctness problem is changing issue #809's server source_api values from `/servers/register` and `/internal/register` to `/api/servers/register` and `/api/internal/register`. ([github.com](https://github.com/agentic-community/mcp-gateway-registry/issues/809)) It also says an unconfigured gate preserves existing behavior without defining unconfigured, which later artifacts interpret incompatibly as enabled with an empty URL failing closed. No independent task statement was supplied, so requirement coverage beyond issue #809 and the repository surfaces remains unverifiable."
+    },
+    "lld": {
+      "completeness": 22,
+      "correctness": 15,
+      "specificity": 23,
+      "risk_awareness": 18,
+      "total": 78,
+      "notes": "The LLD is strongly grounded in concrete files and handlers such as `registry/api/server_routes.py`, `register_service_api`, `update_skill`, `CONFIG_GROUPS`, Helm, and ECS configuration. Its largest defect is deliberately retaining sensitive field names with `***REDACTED***`, although the acceptance criterion requires those fields never to appear in `registration_payload`; it also adds `request_id` to a supposedly stable five-field wire contract. The route table expands gating to legacy form registration and server editing while using server source paths that differ from issue #809's specified values. ([github.com](https://github.com/agentic-community/mcp-gateway-registry/issues/809)) Security, rollback, retry, redirect, and observability treatment is otherwise specific, but the design does not assess strict-schema gate consumers or reconcile empty-URL behavior."
+    },
+    "review": {
+      "completeness": 20,
+      "correctness": 15,
+      "specificity": 22,
+      "risk_awareness": 18,
+      "total": 75,
+      "notes": "The review finds concrete hazards, notably the broad `register_service_api` exception handler, partial skill-update payloads, redirect leakage, and ordering before persistence. Its largest weakness is declaring every blocking issue resolved while approving unresolved contract deviations: sensitive keys remain present, `request_id` is added, and server source paths differ from issue #809. It specifically claims the revised design matches the issue exactly despite those discrepancies and never challenges the empty-URL fail-closed choice. The threat model and prioritized findings are useful, but the approval verdict is more confident than the reviewed design supports."
+    },
+    "testing": {
+      "completeness": 21,
+      "correctness": 16,
+      "specificity": 23,
+      "risk_awareness": 19,
+      "total": 79,
+      "notes": "The plan supplies concrete commands, setups, negative cases, persistence oracles, deployment rendering checks, and explicit disclosure that the full suite and live E2E tests were not run. Its largest problem is that tests codify the implementation's contract errors: they require sensitive keys to remain with redacted values, accept the extra `request_id`, and expect altered server source paths. Route tests call handlers directly, so they cannot validate real ASGI routing, dependency injection, or externally observed paths. The reported 48-test, Terraform, Helm, and Compose results could not be independently reproduced from the available read-only execution environment."
+    },
+    "implementation": {
+      "completeness": 22,
+      "correctness": 14,
+      "specificity": 21,
+      "risk_awareness": 17,
+      "total": 74,
+      "notes": "The patch implements the service, settings, eight route integrations, startup hooks, frontend configuration, deployment surfaces, and focused tests, so it covers most of the proposed design end to end. The largest correctness defect is `_sanitize_registration_payload` retaining forbidden credential keys as `***REDACTED***` even though issue #809 requires those fields never to be present; enabled with an empty URL also blocks registration despite the issue stating that an unconfigured gate leaves behavior unchanged. ([github.com](https://github.com/agentic-community/mcp-gateway-registry/issues/809)) `AdmissionRequest` adds the undocumented `request_id`, and the two server calls send `/api/servers/register` and `/api/internal/register` rather than the contract's specified values, which can break strict policy services. The code otherwise handles retries, denial propagation, redirects, header filtering, secret logging, and rollback coherently, but the claimed verification results were not independently executable in the provided environment."
+    }
+  },
+  "task_score": 78.0,
+  "verdict": "The submission is detailed and largely end-to-end, but unresolved wire-contract and configuration-semantic deviations make the implementation unsafe to approve without revision.",
+  "judge": {
+    "model": "openai.gpt-5.6-sol",
+    "provider": "codex-exec",
+    "repo_grounded": true,
+    "evaluated_at": "2026-12-02T04:57:38.998889Z",
+    "repo_ref": "v1.0.19",
+    "reasoning_effort": "high",
+    "token_usage": {
+      "input_tokens": 241989,
+      "cached_input_tokens": 158431,
+      "cache_write_input_tokens": 53877,
+      "output_tokens": 9647,
+      "reasoning_output_tokens": 8304
+    },
+    "duration_ms": 89623
+  }
+}

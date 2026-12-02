@@ -1,0 +1,64 @@
+{
+  "task": "per-caller-per-target-rate-limits-and-quarantine",
+  "model": "us.amazon.ergo-1.0",
+  "scores": {
+    "github_issue": {
+      "completeness": 23,
+      "correctness": 22,
+      "specificity": 24,
+      "risk_awareness": 23,
+      "total": 92,
+      "notes": "The issue precisely defines independent caller-target buckets, quarantine ordering, response semantics, administration, observability, deployment propagation, and explicit exclusions. Its acceptance criteria are unusually testable, including counter isolation, admin behavior, cache propagation, canonical names, reserved-group protection, and bounded metric labels. The supplied diff contains the referenced RateLimiter.check, _enforce_rate_limit, API, CLI, UI, and deployment integration points, and upstream documentation corroborates the feature terminology.  The principal evidence gap is the absence of an independent task statement, leaving the server_group expansion and some management-surface requirements established only by the candidate's own artifacts."
+    },
+    "lld": {
+      "completeness": 23,
+      "correctness": 19,
+      "specificity": 24,
+      "risk_awareness": 21,
+      "total": 87,
+      "notes": "The LLD commits to concrete repository symbols, schemas, ordering, cache behavior, API contracts, failure policies, rollout compatibility, and deployment files rather than presenting a generic architecture. The patch contains the named models, repositories, limiter methods, routes, configuration fields, metrics, and UI components, broadly matching that design. Its largest flaw is the quarantine-member gauge design: a process-local last-observed cache is claimed to be current across replicas, but the implementation does not bootstrap it during seeding or refresh it during metric collection or listing. It also leaves alternate-window or scope-mismatched quarantine sentinels insufficiently constrained, and the unavailable local shell prevented independent validation of every referenced baseline symbol."
+    },
+    "review": {
+      "completeness": 22,
+      "correctness": 19,
+      "specificity": 23,
+      "risk_awareness": 21,
+      "total": 85,
+      "notes": "The review identifies concrete security, distributed-systems, API, operational, and UX defects, with consequences and explicit LLD resolutions; its post-apply audit also catches a caller-membership exception path, malformed seed payload, and missing CSRF import. The final diff visibly wraps get_groups_for with the quarantine failure policy and restores verify_csrf_token_flexible, supporting those findings. However, the declaration that no blocker remains overlooks the stale multi-replica gauge, ambiguous extra quarantine sentinels, and inconsistent use of the global fail-open flag during caller-sentinel failures. The asserted independence of the five passes and runtime safety conclusions cannot be verified, particularly because the review explicitly ran no tests or build."
+    },
+    "testing": {
+      "completeness": 22,
+      "correctness": 20,
+      "specificity": 24,
+      "risk_awareness": 20,
+      "total": 86,
+      "notes": "The plan provides concrete setup, actions, and exact oracles for caller and target isolation, early quarantine denial, admin splits, response headers, repository queries, canonicalization, seeding, compatibility, UI behavior, and deployment surfaces. Paths such as tests/unit/rate_limiting/test_quarantine.py and tests/unit/api/test_rate_limit_routes.py, along with the proposed pytest, Helm, Terraform, and Compose checks, align with the supplied patch structure. Important omissions include cold-start and multi-replica gauge accuracy, duplicate or mismatched quarantine sentinels, special-character URL encoding in RegistryClient, and the interaction between RATE_LIMIT_FAIL_OPEN and the separate quarantine flag. No tests, linter, build, or deployment validation were executed, so this remains an excellent specification rather than evidence that the implementation passes."
+    },
+    "implementation": {
+      "completeness": 22,
+      "correctness": 17,
+      "specificity": 22,
+      "risk_awareness": 17,
+      "total": 78,
+      "notes": "The patch is end-to-end in scope, modifying models, limiter enforcement, repositories, API and CLI surfaces, frontend controls, configuration propagation, documentation, metrics, and focused tests; the core caller_target composite-key and pre-counter quarantine flow are internally coherent. Concrete defects remain: mcpgw_rate_limit_quarantine_members reads a process-local cache that is neither initialized by startup seeding nor refreshed during collection or list_group_members, so documented current and cross-replica counts can remain zero or stale. RateLimitDefinition also permits additional quarantine sentinels at arbitrary windows and does not bind each reserved name to its scope, while _is_caller_quarantined can fail closed because RATE_LIMIT_FAIL_OPEN is false even when the dedicated quarantine flag is false. The local read-only command facility failed with a bwrap network-namespace error and the submitted diff was truncated, so the claimed file count, git apply --check result, and omitted hunks could not be independently verified."
+    }
+  },
+  "task_score": 85.6,
+  "verdict": "This is strong, implementation-oriented work whose main material limitation is that several operational correctness claims—especially quarantine gauge accuracy and sentinel uniqueness—are not upheld by the submitted code.",
+  "judge": {
+    "model": "openai.gpt-5.6-sol",
+    "provider": "codex-exec",
+    "repo_grounded": true,
+    "evaluated_at": "2026-12-02T04:54:30.641075Z",
+    "repo_ref": "1.27.1",
+    "reasoning_effort": "high",
+    "token_usage": {
+      "input_tokens": 454817,
+      "cached_input_tokens": 250066,
+      "cache_write_input_tokens": 174312,
+      "output_tokens": 10333,
+      "reasoning_output_tokens": 8812
+    },
+    "duration_ms": 108585
+  }
+}

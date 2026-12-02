@@ -1,0 +1,64 @@
+{
+  "task": "idp-authenticated-embedding-endpoint",
+  "model": "us.amazon.ergo-1.0",
+  "scores": {
+    "github_issue": {
+      "completeness": 23,
+      "correctness": 19,
+      "specificity": 23,
+      "risk_awareness": 22,
+      "total": 87,
+      "notes": "The issue provides unusually testable acceptance criteria spanning token refresh, fail-fast validation, backward compatibility, secret handling, and deployment surfaces. Its named integration points match the submitted baseline context, including LiteLLMClient, search_repository._get_embedding_model, and FederationAuthManager. The largest weakness is an overstatement that semantic-search requests themselves return HTTP 401, while the LLD later describes an existing lexical-only fallback after embedding failure. Because no independent task statement was supplied, the extensive Terraform, Helm, and Docker scope cannot be confirmed as required rather than candidate-defined."
+    },
+    "lld": {
+      "completeness": 22,
+      "correctness": 15,
+      "specificity": 23,
+      "risk_awareness": 20,
+      "total": 80,
+      "notes": "The LLD is implementation-oriented, naming concrete files, interfaces, configuration fields, failure behavior, concurrency semantics, and rollout steps. It correctly separates static and IdP paths and addresses token caching, sanitized errors, singleton behavior, and re-indexing risk. Its largest technical miss is recommending a Settings annotation imported only under TYPE_CHECKING without postponed annotations, which breaks module import on the repository's declared supported Python 3.11–3.13 versions even though Python 3.14 defers annotation evaluation. The repository retained requires-python >=3.11 while adding Python 3.14 support, so this compatibility obligation was discoverable. ([github.com](https://github.com/agentic-community/mcp-gateway-registry/issues/824))"
+    },
+    "review": {
+      "completeness": 21,
+      "correctness": 15,
+      "specificity": 22,
+      "risk_awareness": 19,
+      "total": 77,
+      "notes": "The review finds real design defects, notably unsafe expires_in parsing, ambiguous singleton reconfiguration, credential-bearing repr output, and insufficient static-path assertions. Recommendations are prioritized and tied to concrete consequences rather than generic reviewer roles. Its largest miss is the SMTS resolution explicitly approving the TYPE_CHECKING-only Settings import without noticing that it fails on supported Python versions before 3.14. It also declares all blockers resolved although the implementation does not emit the claimed localhost warning from EmbeddingIdpConfig and later contains failing tests."
+    },
+    "testing": {
+      "completeness": 21,
+      "correctness": 16,
+      "specificity": 23,
+      "risk_awareness": 18,
+      "total": 78,
+      "notes": "The plan has strong concrete oracles for caching, refresh boundaries, single-flight concurrency, exact LiteLLM kwargs, fail-fast configuration, secret masking, and deployment rendering. It also identifies the important unchanged-static-path contract instead of merely checking that calls complete. However, it claims an integrated MockTransport E2E test is implemented when the patch contains only a fake HTTP client and separate client tests, and its execution commands omit the newly added test_config_validation.py file. It misses a supported-version import smoke test and does not anticipate the submitted tests' nonexistent client.idp_token_provider attribute or mismatched network-error assertion."
+    },
+    "implementation": {
+      "completeness": 21,
+      "correctness": 9,
+      "specificity": 21,
+      "risk_awareness": 16,
+      "total": 67,
+      "notes": "The patch attempts the feature end to end across token management, LiteLLM wiring, startup validation, configuration export, Docker, Terraform, Helm, documentation, and tests. The largest defect is that idp_auth.py annotates settings as Settings while importing Settings only under TYPE_CHECKING and omitting postponed annotations, causing import-time NameError on supported Python 3.11–3.13 even though the primary Python 3.14 runtime can mask it. At least two submitted tests are demonstrably wrong: the factory test reads client.idp_token_provider although the implementation stores only _idp_token_provider, and the network test expects 'network error' while the code raises 'IdP token request failed'. The managed shell could not initialize, so the claimed git apply --check result could not be independently reproduced; scoring therefore relies on the supplied unified-diff contexts and repository evidence available elsewhere."
+    }
+  },
+  "task_score": 77.8,
+  "verdict": "The design package is concrete and comprehensive, but the implementation is not merge-ready because it breaks declared pre-3.14 Python compatibility and includes demonstrably failing tests.",
+  "judge": {
+    "model": "openai.gpt-5.6-sol",
+    "provider": "codex-exec",
+    "repo_grounded": true,
+    "evaluated_at": "2026-12-02T04:43:04.678614Z",
+    "repo_ref": "1.28.0",
+    "reasoning_effort": "high",
+    "token_usage": {
+      "input_tokens": 233269,
+      "cached_input_tokens": 124520,
+      "cache_write_input_tokens": 62628,
+      "output_tokens": 13305,
+      "reasoning_output_tokens": 12036
+    },
+    "duration_ms": 157099
+  }
+}

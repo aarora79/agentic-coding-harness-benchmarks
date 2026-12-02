@@ -1,0 +1,64 @@
+{
+  "task": "logout-id-token-hint-out-of-browser-url",
+  "model": "us.amazon.ergo-1.0",
+  "scores": {
+    "github_issue": {
+      "completeness": 22,
+      "correctness": 15,
+      "specificity": 23,
+      "risk_awareness": 20,
+      "total": 80,
+      "notes": "The issue clearly defines the existing logout path, compatibility fallback, exclusions, and testable criteria around authentication, expiry, replay, and redirect precedence. Its central security claim is overstated: the proposed auth-server response still redirects the browser to the IdP with id_token_hint, so the token remains in a browser-visible URL and potentially browser history. Concrete references such as registry/auth/routes.py::logout_handler and auth_server/server.py::oauth2_logout are consistent with the submitted diff context. Claims that all deployment topologies share the datastore and encryption key could not be independently verified from the inaccessible working-tree shell."
+    },
+    "lld": {
+      "completeness": 22,
+      "correctness": 17,
+      "specificity": 24,
+      "risk_awareness": 22,
+      "total": 85,
+      "notes": "The LLD is unusually implementation-ready, specifying the Mongo document, atomic find_one_and_delete consumption, router integration, fallback matrix, metrics, rollout order, and exact files and symbols. It explicitly acknowledges that the final auth-server-to-IdP redirect still exposes the JWT to the browser, contradicting its stated goal that no browser-visible redirect contains the token and weakening the claimed browser-history mitigation. The design handles concurrency, expiry, encryption, mixed-version deployment, unsafe redirects, and nonfatal failure paths concretely. Its assertions about shared SECRET_KEY, Mongo availability, and trusted-host configuration across every topology remain unverified repository/deployment assumptions."
+    },
+    "review": {
+      "completeness": 20,
+      "correctness": 17,
+      "specificity": 22,
+      "risk_awareness": 19,
+      "total": 78,
+      "notes": "The review surfaces real design defects, including raw-handle logging, unsafe redirect creation, 404 downgrade ambiguity, token-size limits, timeout duration, and index-creation failures, with explicit resolutions. Its largest miss is that the security reviewer declares browser-history disclosure resolved even though the revised LLD says the final browser-to-IdP URL still contains id_token_hint. Recommendations such as fingerprinting handles and ensuring handoff precedence before provider branches are concrete and consequential. The claims that every must-fix is resolved and that no infrastructure dependency changes are needed depend on repository and deployment assumptions that could not be fully verified."
+    },
+    "testing": {
+      "completeness": 20,
+      "correctness": 15,
+      "specificity": 22,
+      "risk_awareness": 18,
+      "total": 75,
+      "notes": "The plan provides strong behavioral oracles for ciphertext-only storage, atomic consumption, expiry, downgrade behavior, redirect precedence, authentication, and browser Location contents. It overstates the submitted test implementation: the patch tests only the Keycloak provider and omits several claimed checks such as cookie clearing, deletion ordering, metric increments, Entra/Okta/Cognito behavior, and raw-handle log capture. It also misses the critical case where an invalid or replayed logout_handle is combined with a browser-supplied id_token_hint, which exposes an implementation precedence defect. The static commands are concrete, but no actual pytest invocation is supplied and all execution results remain unverified."
+    },
+    "implementation": {
+      "completeness": 19,
+      "correctness": 13,
+      "specificity": 21,
+      "risk_awareness": 16,
+      "total": 69,
+      "notes": "The patch substantially implements the design across the encrypted handoff store, authenticated endpoint, registry client, logout consumer, metrics, documentation, and focused unit tests. A material correctness bug remains in oauth2_logout: when logout_handle is present but consumption returns None, the browser-supplied id_token_hint is not cleared, so an invalid or replayed handle can still forward an attacker-selected hint contrary to the documented precedence and no-hint behavior. The endpoint tests patch auth_server.logout_handoff while server.py imports top-level logout_handoff, which can create distinct module objects and prevent those mocks from intercepting the handler; no test covers the missing-handle-plus-hint case. The patch's baseline applicability and claimed py_compile/git-apply verification could not be independently confirmed because repository shell inspection was blocked by the execution sandbox."
+    }
+  },
+  "task_score": 77.4,
+  "verdict": "This is a strong, repository-shaped design with a substantial implementation, but its browser-exposure claim is overstated and the logout-handle precedence bug leaves a material security and compatibility gap.",
+  "judge": {
+    "model": "openai.gpt-5.6-sol",
+    "provider": "codex-exec",
+    "repo_grounded": true,
+    "evaluated_at": "2026-12-02T04:48:44.367816Z",
+    "repo_ref": "1.27.1",
+    "reasoning_effort": "high",
+    "token_usage": {
+      "input_tokens": 184479,
+      "cached_input_tokens": 105043,
+      "cache_write_input_tokens": 52898,
+      "output_tokens": 8855,
+      "reasoning_output_tokens": 7588
+    },
+    "duration_ms": 84474
+  }
+}
