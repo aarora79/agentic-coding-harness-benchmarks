@@ -39,7 +39,7 @@ Seven files land in the skill directory:
 | `rubric.md` | the six questions the skill answers about a task |
 | `route.py` | the selection, as code. Standard library only, no install step |
 | `routing-policy.json` | how answers become a bucket and a required quality. **Yours to edit.** |
-| `models.json` | the measurements: 23 models, scores and cost per bucket |
+| `models.json` | the measurements: 24 models, scores and cost per bucket |
 | `model-aliases.json` | model names as different assistants spell them |
 | `allowed-models.txt` | which models your organisation permits. **Edit this one.** |
 
@@ -65,7 +65,7 @@ If it is firing when you do not want it, narrow the `Run it BEFORE…` sentence 
 
 ## What the numbers mean
 
-`models.json` holds 23 models measured on **21 software-engineering tasks** drawn from real closed issues in one open-source repository. Each task asks the model to take a problem from description to a working patch, producing six artifacts: a GitHub issue spec, a low-level design, an expert review, a testing plan, the patch, and an implementation summary. An LLM judge with access to the repository scores each artifact.
+`models.json` holds 24 models measured on **21 software-engineering tasks** drawn from real closed issues in one open-source repository. Each task asks the model to take a problem from description to a working patch, producing six artifacts: a GitHub issue spec, a low-level design, an expert review, a testing plan, the patch, and an implementation summary. An LLM judge with access to the repository scores each artifact.
 
 | Field | Meaning |
 |---|---|
@@ -73,7 +73,7 @@ If it is firing when you do not want it, narrow the `Run it BEFORE…` sentence 
 | `cost_per_task_usd` | Mean cost of one task |
 | `hosting` | `Bedrock` or `self-hosted`. Reported, never used to rank |
 | `tasks_completed` / `tasks_total` | Three models did not finish all 21 |
-| `on_combined_frontier` | Nothing beats it on both axes across all 23 models. Context, not a selection key: it comes from overall means and can disagree with the per-bucket ranking |
+| `on_combined_frontier` | Nothing beats it on both axes across all 24 models. Context, not a selection key: it comes from overall means and can disagree with the per-bucket ranking |
 | `on_hosting_frontier` | The same, computed within one hosting basis, which is the apples-to-apples version |
 | `score_by_difficulty` | Mean score per difficulty bucket: the number the required quality is compared against |
 | `completion_by_difficulty` | How many tasks it finished per bucket, where failure shows |
@@ -161,6 +161,7 @@ Every measured model, cheapest first. A fraction marks a bucket where the model 
 | `deepseek-v3.2` | 2.15 | 66.7 | 64.9 | 56.9 |
 | `kimi-k2.7-code` | 2.47 | 79.9 | 71.9 | 62.1 (7/9) |
 | `claude-sonnet-5-5` | 2.62 | 86.5 | 80.1 | 77.2 |
+| `ergo-1.0` | 2.66 | 83.2 | 81.9 | 75.1 (8/9) |
 | `minimax-m3` | 3.51 | 74.3 | 60.9 | 57.0 |
 | `kimi-k3-bedrock` | 3.87 | 83.6 | 73.1 | 70.2 |
 | `claude-opus-4-5` | 4.18 | 68.0 | 70.9 | 60.9 |
