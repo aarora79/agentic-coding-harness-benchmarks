@@ -75,6 +75,11 @@ def _task_row(task_dir: Path) -> dict[str, Any] | None:
     if eval_data and isinstance(eval_data.get("task_score"), (int, float)):
         score = float(eval_data["task_score"])
     produced = sum(1 for f in ARTIFACT_FILENAMES if (task_dir / f).exists())
+    # Committed runs keep only eval.json and metrics.json, so on any machine but
+    # the one that ran the task no artifact is on disk. The harness recorded the
+    # count in metrics.json when the run ended; use it rather than report 0.
+    if produced == 0 and isinstance(metrics.get("artifacts_produced"), int):
+        produced = metrics["artifacts_produced"]
     # KV-cache footprint (peak/mean) sampled while the run was in flight. Lives
     # under the vllm_prometheus gauges; absent on the Bedrock path (no /metrics).
     kv = (
