@@ -95,7 +95,7 @@ Install notes, the file-by-file breakdown and the measured results: **[vend/swe-
 
 ### Does routing pay for itself?
 
-We ran `swe-router` against its own evidence. Every model has run every task, so for whatever the skill picks we can look up what that model scored and cost on that task. Over 21 tasks it came out **45.4% cheaper for 4.6% less quality**. Three caveats decide how much to trust that number, and all three come from the judgment step, not the arithmetic.
+We ran `swe-router` against its own evidence. Every model has run every task, so for whatever the skill picks we can look up what that model scored and cost on that task. Over 21 tasks it came out **70.1% cheaper for 6.4% less quality**. Three caveats decide how much to trust that number, and all three come from the judgment step, not the arithmetic.
 
 **[Does routing pay for itself?](docs/swe-router-evaluation.md)** · [The routing result, joined to the measured runs](docs/swe-router-evaluation-judged.md) · [What the model judged each task to need](docs/swe-router-judged-inputs.md) · [The skill itself](.claude/skills/swe-router/SKILL.md)
 
