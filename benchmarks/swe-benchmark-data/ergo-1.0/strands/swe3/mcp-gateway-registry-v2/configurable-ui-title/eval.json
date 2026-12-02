@@ -1,0 +1,64 @@
+{
+  "task": "configurable-ui-title",
+  "model": "us.amazon.ergo-1.0",
+  "scores": {
+    "github_issue": {
+      "completeness": 20,
+      "correctness": 14,
+      "specificity": 22,
+      "risk_awareness": 16,
+      "total": 72,
+      "notes": "The issue provides unusually concrete acceptance criteria and correctly identifies the hardcoded strings in Layout.tsx, Login.tsx, Logout.tsx, UptimeDisplay.tsx, and index.html. Its largest defect is calling GET /api/config public and suitable for login/logout: docker/nginx_rev_proxy_http_only.conf protects the general /api/ location with auth_request, while only /api/version has an explicit public location. It also excludes the runtime browser-tab title, although the repository's eventual issue #984 implementation updates document.title after loading. No independent task statement was supplied, so the full intended scope cannot be verified beyond the task identifier and repository history."
+    },
+    "lld": {
+      "completeness": 21,
+      "correctness": 13,
+      "specificity": 23,
+      "risk_awareness": 17,
+      "total": 74,
+      "notes": "The LLD is strongly grounded in real files and symbols, including Settings, CONFIG_GROUPS, _build_fields_list, the React components, and all three deployment surfaces. Its load-bearing assumption that absence of a FastAPI Depends makes /api/config available before login is contradicted by the nginx auth_request configuration, so the proposed login and logout data flow fails in standard deployments. It also incorrectly claims the module-level cachedConfig prevents duplicate requests; concurrent hook instances mount before the first request populates that variable and each starts its own request. The raw-versus-resolved export handling and blank-value semantics are thoughtful, but browser-tab behavior and the exact task scope remain uncertain without an independent task statement."
+    },
+    "review": {
+      "completeness": 18,
+      "correctness": 14,
+      "specificity": 21,
+      "risk_awareness": 16,
+      "total": 69,
+      "notes": "The review finds concrete issues such as wrong-title first paint, panel-versus-export semantics, Helm env ordering, and missing frontend tests, and it records actionable resolutions. Its largest miss is that both the frontend and security reviews accept /api/config as pre-auth accessible despite the repository's nginx configuration and unified parameter reference explicitly requiring authentication. It also endorses the false single-cache/no-duplicate-request claim and does not challenge omission of the runtime document.title update. Because no independent task statement exists, some scope judgments are unverifiable, but the ingress-auth failure was directly discoverable from the repository."
+    },
+    "testing": {
+      "completeness": 22,
+      "correctness": 13,
+      "specificity": 23,
+      "risk_awareness": 18,
+      "total": 76,
+      "notes": "The plan has a strong mode/override matrix, explicit values, negative cases, export checks, deployment-surface validation, rollback checks, and meaningful UI oracles. However, its core unauthenticated curl and login-page scenarios use http://localhost through nginx and expect /api/config to succeed, while that route is protected by auth_request and will return 401 before login. The Terraform plan jq also searches nested objects even though ECS container_definitions is normally a JSON-encoded string, and the frontend automation tests only the pure resolver rather than component wiring or document.title. Test execution was explicitly not performed, and the absent independent task statement prevents confirming whether every proposed surface was required."
+    },
+    "implementation": {
+      "completeness": 17,
+      "correctness": 13,
+      "specificity": 22,
+      "risk_awareness": 15,
+      "total": 67,
+      "notes": "The embedded diff matches the 1.23.0 baseline's files and symbols and implements sound backend resolution, admin display/export separation, Docker, Terraform, Helm wiring, and focused unit tests. The critical defect is sourcing pre-auth branding from /api/config: standard nginx configurations protect that route, so Login and post-session Logout fall back to the historical title instead of displaying UI_TITLE. The patch also leaves document.title hardcoded and adds multiple concurrent useRegistryConfig callers despite claiming the cache prevents duplicate requests, so the summary overstates end-to-end completion. No standalone patch.diff existed in the repository, so the claimed git apply check and unexecuted test results could not be independently verified, although the inspected hunk contexts align with the baseline."
+    }
+  },
+  "task_score": 71.6,
+  "verdict": "The submission is detailed and largely repository-aware, but its central pre-auth API choice breaks branded login/logout behavior in standard nginx deployments and the implementation omits runtime browser-tab branding.",
+  "judge": {
+    "model": "openai.gpt-5.6-sol",
+    "provider": "codex-exec",
+    "repo_grounded": true,
+    "evaluated_at": "2026-12-01T22:59:24.703414Z",
+    "repo_ref": "1.23.0",
+    "reasoning_effort": "high",
+    "token_usage": {
+      "input_tokens": 1099389,
+      "cached_input_tokens": 932405,
+      "cache_write_input_tokens": 166964,
+      "output_tokens": 11617,
+      "reasoning_output_tokens": 5883
+    },
+    "duration_ms": 148991
+  }
+}

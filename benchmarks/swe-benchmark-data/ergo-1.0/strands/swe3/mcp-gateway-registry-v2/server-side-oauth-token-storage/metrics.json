@@ -1,0 +1,155 @@
+{
+  "task": "server-side-oauth-token-storage",
+  "repo": "https://github.com/agentic-community/mcp-gateway-registry",
+  "ref": "1.23.0",
+  "complexity": "high",
+  "tags": [
+    "authentication",
+    "oauth",
+    "session",
+    "mongodb",
+    "encryption",
+    "auth-server",
+    "fixed-in-1.24.0"
+  ],
+  "model": "us.amazon.ergo-1.0",
+  "model_slug": "ergo-1.0",
+  "agent": "strands",
+  "skill": "swe3",
+  "provider": "bedrock",
+  "endpoint": null,
+  "aws_region": "us-east-1",
+  "serving": {
+    "instance_type": "t3.medium",
+    "tensor_parallel_size": null,
+    "precision": null,
+    "context_window": null
+  },
+  "artifacts_produced": 6,
+  "artifacts_expected": 6,
+  "generation_tokens_per_sec": 169.2,
+  "token_accounting_warning": null,
+  "prompt_token_reconciliation": null,
+  "metrics": {
+    "note": "Headline metrics as reported by the model API (claude -p); there is no vLLM server for this provider, so no server-side cache telemetry.",
+    "input_tokens": 644,
+    "output_tokens": 189934,
+    "cache_read_tokens": 29798250,
+    "cache_write_tokens": 543124,
+    "total_tokens": 30531952,
+    "total_cost_usd": 0,
+    "latency_seconds": 1121.6,
+    "num_turns": 162,
+    "generation_tokens_per_sec": 169.2,
+    "sources": {
+      "input_tokens": "strands_api.usage.input",
+      "output_tokens": "strands_api.usage.output",
+      "cache_read_tokens": "strands_api.usage.cache_read_input_tokens",
+      "cache_write_tokens": "strands_api.usage.cache_creation_input_tokens",
+      "total_tokens": "total tokens processed once each (issue #136): input + output, plus cache_read + cache_write ONLY when the cache is additive (not a partition of input). An agent with disjoint counts declares that instead of being detected (issue #183).",
+      "total_cost_usd": "null (self-hosted: no per-token bill; cost is hardware-derived)",
+      "latency_seconds": "harness wall-clock (or strands_api.duration_ms)",
+      "num_turns": "strands_api.num_turns",
+      "generation_tokens_per_sec": "derived: output_tokens / latency_seconds"
+    }
+  },
+  "input_tokens": 644,
+  "output_tokens": 189934,
+  "latency_seconds": 1121.6,
+  "num_turns": 162,
+  "total_cost_usd": 0,
+  "is_error": false,
+  "result_subtype": "success",
+  "cache_read_tokens": 29798250,
+  "cache_creation_tokens": 543124,
+  "run_started_at": "2026-12-01T20:28:40.448475Z",
+  "run_ended_at": "2026-12-01T20:42:27.550493Z",
+  "metrics_that_matter": {
+    "note": "Headline metrics as reported by the model API (claude -p); there is no vLLM server for this provider, so no server-side cache telemetry.",
+    "input_tokens": 644,
+    "output_tokens": 189934,
+    "cache_read_tokens": 29798250,
+    "cache_write_tokens": 543124,
+    "total_tokens": 30531952,
+    "total_cost_usd": 0,
+    "latency_seconds": 1121.6,
+    "num_turns": 162,
+    "generation_tokens_per_sec": 169.2,
+    "sources": {
+      "input_tokens": "strands_api.usage.input",
+      "output_tokens": "strands_api.usage.output",
+      "cache_read_tokens": "strands_api.usage.cache_read_input_tokens",
+      "cache_write_tokens": "strands_api.usage.cache_creation_input_tokens",
+      "total_tokens": "total tokens processed once each (issue #136): input + output, plus cache_read + cache_write ONLY when the cache is additive (not a partition of input). An agent with disjoint counts declares that instead of being detected (issue #183).",
+      "total_cost_usd": "null (self-hosted: no per-token bill; cost is hardware-derived)",
+      "latency_seconds": "harness wall-clock (or strands_api.duration_ms)",
+      "num_turns": "strands_api.num_turns",
+      "generation_tokens_per_sec": "derived: output_tokens / latency_seconds"
+    }
+  },
+  "agent_invocations": 2,
+  "evaluation": {
+    "task": "server-side-oauth-token-storage",
+    "model": "us.amazon.ergo-1.0",
+    "scores": {
+      "github_issue": {
+        "completeness": 14,
+        "correctness": 8,
+        "specificity": 21,
+        "risk_awareness": 13,
+        "total": 56,
+        "notes": "The issue provides unusually concrete acceptance criteria for encryption, scoping, expiry, revocation, compatibility, and endpoint behavior. Its central premise is contradicted by the baseline: auth_server/server.py already says access and refresh tokens are intentionally never stored, while docs/jwt-token-vending.md defines Get JWT Token as a self-signed token service. It also leaves groups and other metadata in the cookie, missing the large-group failure addressed by the repository's later oauth_sessions implementation. No independent task statement was supplied, so the intended scope was inferred from the task identifier, baseline documentation, and repository history."
+      },
+      "lld": {
+        "completeness": 15,
+        "correctness": 8,
+        "specificity": 22,
+        "risk_awareness": 16,
+        "total": 61,
+        "notes": "The LLD is highly specific and correctly identifies real files and patterns including internal_router, get_documentdb_client(), get_collection_name(), and the PBKDF2/Fernet helper. Its load-bearing decision is wrong for this repository: docs/entra.md explicitly states that Entra access tokens target Microsoft Graph and do not carry gateway scopes, so returning them from /api/tokens/generate breaks the documented programmatic-access contract. Keeping username, email, name, and groups in the cookie also fails to solve oversized cookies caused by large group memberships, whereas repository history for #399 moves the complete session payload behind an opaque session ID. Timeout, TTL, rollback, index-failure, and logging analysis are otherwise concrete and proportionate."
+      },
+      "review": {
+        "completeness": 15,
+        "correctness": 10,
+        "specificity": 19,
+        "risk_awareness": 15,
+        "total": 59,
+        "notes": "The review catches real design defects, notably the default server_info() delay, misleading requested scopes, negative expiry values, and internal endpoint exposure. It fails to challenge the central incompatibility: every reviewer accepts replacing the documented self-signed gateway token with an IdP token despite docs/entra.md explaining why that token is unusable for the gateway. The security review acknowledges that returning refresh tokens to the browser increases XSS impact but treats this as inherent even though no supplied requirement establishes it. Consequently the recommendations improve an internally coherent design without rescuing its incorrect task interpretation."
+      },
+      "testing": {
+        "completeness": 18,
+        "correctness": 9,
+        "specificity": 21,
+        "risk_awareness": 17,
+        "total": 65,
+        "notes": "The plan spans unit, endpoint, compatibility, deployment, degraded-service, TTL, and end-to-end checks with concrete inputs and status-code oracles. Its key end-to-end expectation is invalid for Entra: an OAuth login token is for Microsoft Graph, while the repository's gateway token vending flow intentionally mints a self-signed token with gateway scopes. Logout commands use $REGISTRY_URL/logout even though registry/main.py mounts the route at /api/auth/logout, and the cookie-size script uses highly compressible repeated characters that are not a reliable itsdangerous size oracle. Despite these errors, the negative cases for user scoping, revocation, expiry, internal authentication, and cookie-only validation are detailed and useful for the candidate's proposed design."
+      },
+      "implementation": {
+        "completeness": 13,
+        "correctness": 7,
+        "specificity": 20,
+        "risk_awareness": 13,
+        "total": 53,
+        "notes": "The sampled patch contexts and symbols match the 1.23.0 baseline, including oauth2_callback(), internal_router, generate_user_token(), logout_handler(), and both MongoDB initialization scripts. The code substantially implements its own LLD with encrypted documents, scoped reads, TTL indexes, bounded calls, no-store responses, logout revocation, deployment comments, and focused tests. Its largest defect is behavioral: it returns raw IdP access and refresh tokens from /api/tokens/generate, contradicting docs/entra.md and docs/jwt-token-vending.md, while still leaving potentially large groups and metadata in the cookie instead of implementing the server-side session model associated with #399. The summary honestly states that tests were not executed, leaving runtime verification unavailable, but the more serious limitation is that the completed patch solves the wrong contract."
+      }
+    },
+    "task_score": 58.8,
+    "verdict": "The submission is detailed and internally consistent, but it implements direct IdP-token retrieval instead of the repository's server-side OAuth session solution and breaks the documented self-signed gateway-token contract.",
+    "judge": {
+      "model": "openai.gpt-5.6-sol",
+      "provider": "codex-exec",
+      "repo_grounded": true,
+      "evaluated_at": "2026-12-01T23:39:18.350939Z",
+      "repo_ref": "1.23.0",
+      "reasoning_effort": "high",
+      "token_usage": {
+        "input_tokens": 1622793,
+        "cached_input_tokens": 1454518,
+        "cache_write_input_tokens": 168249,
+        "output_tokens": 12408,
+        "reasoning_output_tokens": 5642
+      },
+      "duration_ms": 151417
+    }
+  }
+}
