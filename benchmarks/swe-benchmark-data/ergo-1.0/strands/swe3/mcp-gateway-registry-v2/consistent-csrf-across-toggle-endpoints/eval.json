@@ -1,0 +1,64 @@
+{
+  "task": "consistent-csrf-across-toggle-endpoints",
+  "model": "us.amazon.ergo-1.0",
+  "scores": {
+    "github_issue": {
+      "completeness": 22,
+      "correctness": 21,
+      "specificity": 23,
+      "risk_awareness": 21,
+      "total": 87,
+      "notes": "The issue clearly defines the browser-versus-bearer behavior, six routes, exclusions, and testable error responses. The submitted diff corroborates the named `verify_csrf_token_flexible`, `internal_toggle_service`, `toggle_service_api`, and `toggle_virtual_server` integration points. Its valid-token “succeeds” criterion should instead say CSRF permits processing, since authentication, authorization, and resource validation may still reject the request. No independent task statement was supplied, and local repository inspection was unavailable because the read-only command sandbox failed, so the exact route inventory could not be independently confirmed."
+    },
+    "lld": {
+      "completeness": 23,
+      "correctness": 21,
+      "specificity": 23,
+      "risk_awareness": 22,
+      "total": 89,
+      "notes": "The LLD is unusually implementation-ready, specifying dependency behavior, token precedence, route signatures, mixed cookie-plus-bearer handling, side effects, rollout, and alternatives. Its described edits align closely with the submitted hunks in `registry/auth/csrf.py`, `registry/api/server_routes.py`, and `registry/api/virtual_server_routes.py`. The largest gap is that changing a shared dependency deliberately alters logout and ANS behavior, yet the design does not require automated consumer-level regression tests or a firm ingress invariant for trusted identity headers. Claims about `auth_server/server.py`, all shared-dependency consumers, and direct-backend deployment could not be verified against the local source."
+    },
+    "review": {
+      "completeness": 22,
+      "correctness": 20,
+      "specificity": 22,
+      "risk_awareness": 23,
+      "total": 87,
+      "notes": "The review identifies concrete security and compatibility concerns, particularly shared-consumer blast radius, cookie-plus-bearer bypass risk, trusted proxy headers, and the legacy route's cookie-only authentication. These findings directly influence the final design and correspond to the patch's cookie-first branch and shared dependency additions. It overstates that all blockers were resolved: the patch contains no logout or ANS endpoint tests despite the backend review explicitly raising those consumers. The asserted verification of the `network-trusted` path and ambient-credential inventory could not be independently checked."
+    },
+    "testing": {
+      "completeness": 22,
+      "correctness": 18,
+      "specificity": 23,
+      "risk_awareness": 21,
+      "total": 84,
+      "notes": "The plan provides strong oracles for missing, invalid, cross-session, valid-header, valid-form, and cookie-plus-bearer cases, plus route wiring and compatibility coverage. The patch implements direct dependency tests and exact route introspection using `APIRoute.dependant.dependencies`. However, `test_bearer_request_without_cookie_succeeds` expects 200 for the legacy cookie-only endpoint because authentication is overridden, contradicting the plan's statement that bearer access there should fail and proving only CSRF traversal rather than bearer authentication. The proposed `generate_internal_token` invocation, CLI flags, and several existing test paths could not be verified locally, while logout and ANS checks remain manual rather than implemented regressions."
+    },
+    "implementation": {
+      "completeness": 21,
+      "correctness": 19,
+      "specificity": 22,
+      "risk_awareness": 20,
+      "total": 82,
+      "notes": "The patch implements the core design end to end: cookie-less requests return before token extraction, cookie-bearing requests retain the established 403 responses, and the three previously missing routes receive the shared dependency. The hunks consistently target `verify_csrf_token_flexible`, `internal_toggle_service`, `toggle_service_api`, and `toggle_virtual_server`, with focused unit and route tests. The largest limitation is that authentication is overridden in every route behavior test, so the claimed bearer compatibility is not exercised through real auth, and intentional behavior changes to logout and ANS lack endpoint-level tests. The claimed `git apply --check`, target commit match, and mock compatibility with the real handler bodies could not be independently reproduced because repository commands were unavailable."
+    }
+  },
+  "task_score": 85.8,
+  "verdict": "Strong, security-aware work with a sound core patch, limited chiefly by overclaimed bearer-route coverage and missing regression tests for other consumers of the modified shared dependency.",
+  "judge": {
+    "model": "openai.gpt-5.6-sol",
+    "provider": "codex-exec",
+    "repo_grounded": true,
+    "evaluated_at": "2026-12-02T06:15:56.734623Z",
+    "repo_ref": "v1.0.20",
+    "reasoning_effort": "high",
+    "token_usage": {
+      "input_tokens": 248111,
+      "cached_input_tokens": 151865,
+      "cache_write_input_tokens": 38933,
+      "output_tokens": 9462,
+      "reasoning_output_tokens": 8171
+    },
+    "duration_ms": 121424
+  }
+}

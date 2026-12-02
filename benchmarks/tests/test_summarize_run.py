@@ -120,6 +120,31 @@ class SummarizeRunTest(unittest.TestCase):
             # NOT input + output + cache (which would ~2x double-count).
             self.assertEqual(row["total_tokens"], 1000 + 200)
 
+    def test_recorded_artifact_count_used_when_none_on_disk(self) -> None:
+        # A committed run keeps only metrics.json and eval.json, so re-summarizing
+        # it elsewhere finds no artifact files; the count the harness recorded
+        # must survive instead of becoming 0.
+        with tempfile.TemporaryDirectory() as tmp:
+            scope = Path(tmp) / "test-model" / "strands" / "some-repo"
+            _write_task(scope, "task-a", score=60.0, n_artifacts=0)
+            path = scope / "task-a" / "metrics.json"
+            metrics = json.loads(path.read_text(encoding="utf-8"))
+            metrics["artifacts_produced"] = 6
+            path.write_text(json.dumps(metrics), encoding="utf-8")
+            row = summarize._summarize(scope, run_date=None)["tasks"][0]
+            self.assertEqual(row["artifacts_produced"], 6)
+
+    def test_artifacts_on_disk_win_over_recorded_count(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            scope = Path(tmp) / "test-model" / "strands" / "some-repo"
+            _write_task(scope, "task-a", score=60.0, n_artifacts=2)
+            path = scope / "task-a" / "metrics.json"
+            metrics = json.loads(path.read_text(encoding="utf-8"))
+            metrics["artifacts_produced"] = 6
+            path.write_text(json.dumps(metrics), encoding="utf-8")
+            row = summarize._summarize(scope, run_date=None)["tasks"][0]
+            self.assertEqual(row["artifacts_produced"], 2)
+
     def test_reads_normalized_metrics_block_and_result_subtype(self) -> None:
         # New-format metrics.json carries a "metrics" block (total_cost_usd) and a
         # top-level result_subtype; summarize must read them. total_tokens is
