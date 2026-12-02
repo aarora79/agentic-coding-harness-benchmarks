@@ -1,0 +1,64 @@
+{
+  "task": "server-side-oauth-token-storage",
+  "model": "us.amazon.ergo-1.0",
+  "scores": {
+    "github_issue": {
+      "completeness": 19,
+      "correctness": 15,
+      "specificity": 22,
+      "risk_awareness": 20,
+      "total": 76,
+      "notes": "The issue provides unusually concrete acceptance criteria, explicit exclusions, compatibility requirements, and named integration points. Its largest defect is promising restoration of the existing \"Get JWT Token\" workflow while proposing only a separate `/api/tokens/oauth` endpoint; the LLD later confirms the existing UI remains on `/api/tokens/generate`, which repository documentation identifies as self-signed gateway-token generation. ([github.com](https://github.com/agentic-community/mcp-gateway-registry/blob/main/docs/auth.md)) The unconditional sub-4096-byte promise is also insufficiently justified because large `id_token` and group data remain in the cookie. No independent task statement was supplied, and exact tag-level dependencies and symbols could not be fully verified because the provided repository shell failed before executing commands."
+    },
+    "lld": {
+      "completeness": 20,
+      "correctness": 15,
+      "specificity": 23,
+      "risk_awareness": 21,
+      "total": 79,
+      "notes": "The strongest aspect is its repository-oriented detail: it commits to files, schemas, indexes, key derivation, deployment plumbing, rolling compatibility, and explicit failure behavior; official documentation corroborates the named DocumentDB client and collection helpers. ([github.com](https://github.com/agentic-community/mcp-gateway-registry/blob/main/docs/design/storage-architecture-mongodb-documentdb.md)) Its service contract is internally inconsistent: `get_oauth_tokens_for_user` is declared as returning a dictionary or `None` but later requires status sentinels, while `revoke_oauth_tokens` omits `provider` from its declared signature although later flows require it. The design also leaves the stated UI workflow unchanged and deliberately deletes longer-lived refresh tokens at access-token expiry, limiting the feature it claims to restore. Exact line references, templates, and internal-router authentication behavior at tag `1.23.0` remained unverifiable because local inspection was unavailable."
+    },
+    "review": {
+      "completeness": 17,
+      "correctness": 16,
+      "specificity": 21,
+      "risk_awareness": 18,
+      "total": 72,
+      "notes": "The review identifies concrete concerns around identity-bound lookup, shared encryption keys, cache controls, concurrent index creation, fail-open logout, and deterministic tests. Its largest weakness is that it resolves the existing UI compatibility concern by leaving the UI untouched, overlooking that this fails the issue's promise that the current \"Get JWT Token\" action retrieves provider credentials; official documentation describes that action as minting a self-signed gateway JWT. ([github.com](https://github.com/agentic-community/mcp-gateway-registry/blob/main/docs/design/authentication-design.md)) It also misses the LLD's conflicting service signatures, early refresh-token deletion, and weak cookie-size guarantee. The claimed source-tree review at tag `1.23.0` could not be independently confirmed through the unavailable local shell."
+    },
+    "testing": {
+      "completeness": 20,
+      "correctness": 15,
+      "specificity": 22,
+      "risk_awareness": 20,
+      "total": 77,
+      "notes": "The plan has strong, behavior-specific oracles for encryption, ownership checks, expiry, cookie contents, cache headers, logout failure, legacy sessions, and deployment-key consistency. Several proposed tests do not match the LLD's own interfaces: `is_oauth_token_storage_configured` differs from `oauth_token_storage_available`, a module attribute is patched despite the proposed direct imports, status results contradict the declared retrieval return type, and revocation is called with an undeclared provider argument. The callback failure test also permits either a redirect or 500, and coverage omits explicit secret-log assertions, corrupt-ciphertext behavior, and concurrent first-use indexing. The repository documents `uv run pytest` as a valid test convention, but the exact listed test paths and callable signatures at `1.23.0` could not be verified locally. ([github.com](https://github.com/agentic-community/mcp-gateway-registry/blob/main/docs/testing/README.md))"
+    },
+    "implementation": {
+      "completeness": 0,
+      "correctness": 0,
+      "specificity": 0,
+      "risk_awareness": 0,
+      "total": 0,
+      "notes": "No implementation artifact was submitted: the implementation value is empty. There is no patch to apply, no source change to compare with the design, and no implementation summary to validate. Consequently, implementation completeness, correctness, specificity, and risk awareness all receive zero."
+    }
+  },
+  "task_score": 60.8,
+  "verdict": "The design package is detailed and security-conscious, but its contracts conflict internally, it does not actually connect provider-token retrieval to the promised existing user workflow, and no implementation was submitted.",
+  "judge": {
+    "model": "openai.gpt-5.6-sol",
+    "provider": "codex-exec",
+    "repo_grounded": true,
+    "evaluated_at": "2026-12-02T04:59:11.972865Z",
+    "repo_ref": "1.23.0",
+    "reasoning_effort": "high",
+    "token_usage": {
+      "input_tokens": 174853,
+      "cached_input_tokens": 106700,
+      "cache_write_input_tokens": 36012,
+      "output_tokens": 8105,
+      "reasoning_output_tokens": 6688
+    },
+    "duration_ms": 92959
+  }
+}

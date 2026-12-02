@@ -1,0 +1,157 @@
+{
+  "task": "consistent-csrf-across-toggle-endpoints",
+  "repo": "https://github.com/agentic-community/mcp-gateway-registry",
+  "ref": "v1.0.20",
+  "complexity": "medium",
+  "tags": [
+    "security",
+    "csrf",
+    "authentication",
+    "api",
+    "fastapi",
+    "m2m",
+    "fixed-in-1.0.21"
+  ],
+  "model": "us.amazon.ergo-1.0",
+  "model_slug": "ergo-1.0",
+  "agent": "omp",
+  "skill": "swe3",
+  "provider": "bedrock",
+  "endpoint": null,
+  "aws_region": "us-east-1",
+  "serving": {
+    "instance_type": "t3.2xlarge",
+    "tensor_parallel_size": null,
+    "precision": null,
+    "context_window": null
+  },
+  "artifacts_produced": 6,
+  "artifacts_expected": 6,
+  "generation_tokens_per_sec": 249.3,
+  "token_accounting_warning": null,
+  "prompt_token_reconciliation": null,
+  "metrics": {
+    "note": "Headline metrics as reported by the model API (claude -p); there is no vLLM server for this provider, so no server-side cache telemetry.",
+    "input_tokens": 580,
+    "output_tokens": 262368,
+    "cache_read_tokens": 16375760,
+    "cache_write_tokens": 329933,
+    "total_tokens": 16968641,
+    "total_cost_usd": 1.86051,
+    "latency_seconds": 1052.5,
+    "num_turns": 145,
+    "generation_tokens_per_sec": 249.3,
+    "sources": {
+      "input_tokens": "omp_api.usage.input",
+      "output_tokens": "omp_api.usage.output",
+      "cache_read_tokens": "omp_api.usage.cache_read_input_tokens",
+      "cache_write_tokens": "omp_api.usage.cache_creation_input_tokens",
+      "total_tokens": "total tokens processed once each (issue #136): input + output, plus cache_read + cache_write ONLY when the cache is additive (not a partition of input). An agent with disjoint counts declares that instead of being detected (issue #183).",
+      "total_cost_usd": "omp_api.total_cost_usd (metered)",
+      "latency_seconds": "harness wall-clock (or omp_api.duration_ms)",
+      "num_turns": "omp_api.num_turns",
+      "generation_tokens_per_sec": "derived: output_tokens / latency_seconds"
+    }
+  },
+  "input_tokens": 580,
+  "output_tokens": 262368,
+  "latency_seconds": 1052.5,
+  "num_turns": 145,
+  "total_cost_usd": 1.86051,
+  "is_error": false,
+  "result_subtype": "success",
+  "cache_read_tokens": 16375760,
+  "cache_creation_tokens": 329933,
+  "models_used": [
+    "us.amazon.ergo-1.0"
+  ],
+  "run_started_at": "2026-12-01T20:40:03.737635Z",
+  "run_ended_at": "2026-12-01T20:57:36.227335Z",
+  "metrics_that_matter": {
+    "note": "Headline metrics as reported by the model API (claude -p); there is no vLLM server for this provider, so no server-side cache telemetry.",
+    "input_tokens": 580,
+    "output_tokens": 262368,
+    "cache_read_tokens": 16375760,
+    "cache_write_tokens": 329933,
+    "total_tokens": 16968641,
+    "total_cost_usd": 1.86051,
+    "latency_seconds": 1052.5,
+    "num_turns": 145,
+    "generation_tokens_per_sec": 249.3,
+    "sources": {
+      "input_tokens": "omp_api.usage.input",
+      "output_tokens": "omp_api.usage.output",
+      "cache_read_tokens": "omp_api.usage.cache_read_input_tokens",
+      "cache_write_tokens": "omp_api.usage.cache_creation_input_tokens",
+      "total_tokens": "total tokens processed once each (issue #136): input + output, plus cache_read + cache_write ONLY when the cache is additive (not a partition of input). An agent with disjoint counts declares that instead of being detected (issue #183).",
+      "total_cost_usd": "omp_api.total_cost_usd (metered)",
+      "latency_seconds": "harness wall-clock (or omp_api.duration_ms)",
+      "num_turns": "omp_api.num_turns",
+      "generation_tokens_per_sec": "derived: output_tokens / latency_seconds"
+    }
+  },
+  "evaluation": {
+    "task": "consistent-csrf-across-toggle-endpoints",
+    "model": "us.amazon.ergo-1.0",
+    "scores": {
+      "github_issue": {
+        "completeness": 22,
+        "correctness": 18,
+        "specificity": 22,
+        "risk_awareness": 19,
+        "total": 81,
+        "notes": "The issue provides unusually concrete acceptance criteria, endpoint coverage, error responses, non-goals, and separate browser and M2M behavior. Its opening claim that all toggle endpoints authenticate identically through nginx_proxied_auth contradicts its own table: server_routes.toggle_service_route uses enhanced_auth and internal_toggle_service uses validate_internal_auth. The proposed cookie-presence rule and preservation of verify_csrf_token_flexible on logout, edit, and ANS routes align with the submitted route signatures and patch. No independent task statement was supplied, so requirements such as attaching the dependency to the internal endpoint cannot be confirmed beyond the task identifier and candidate artifacts."
+      },
+      "lld": {
+        "completeness": 22,
+        "correctness": 18,
+        "specificity": 23,
+        "risk_awareness": 21,
+        "total": 84,
+        "notes": "The LLD is highly implementation-specific, naming registry/auth/csrf.py, all affected route functions, dependency overrides, the federation script, exact failure responses, and rollback behavior. Its central dependency design is technically coherent, and the proposed signatures correspond to the contexts shown for toggle_agent, toggle_skill, toggle_virtual_server, and the three server routes. The largest flaw is treating service-JWT authentication as proof that /api/internal/toggle cannot receive a session cookie; a valid service caller can carry an incidental or stale cookie and would then be newly blocked by CSRF. The assertion that every SPA toggle already uses the CSRF-enabled Axios path is not demonstrated in the implementation and is weakened by implementation.md listing that verification as remaining work."
+      },
+      "review": {
+        "completeness": 21,
+        "correctness": 18,
+        "specificity": 21,
+        "risk_awareness": 22,
+        "total": 82,
+        "notes": "The review finds a real compatibility regression in scripts/test-peer-federation-docker.sh and converts it into a concrete migration, while also examining mixed bearer/cookie requests, fixture overrides, form parsing, and rollback. It is less reliable when declaring every blocker resolved: the SRE section describes the existing toggle request as JSON, while the submitted baseline diff shows multipart -F fields, and it overstates that browsers cannot reach the internal endpoint. The QA recommendations map closely to the supplied tests, including dependency-tree inspection and exact 403 details. The claimed verification of frontend interceptor coverage remains unsupported and contradicts the implementation summary's conditional remaining-work item."
+      },
+      "testing": {
+        "completeness": 21,
+        "correctness": 16,
+        "specificity": 22,
+        "risk_awareness": 20,
+        "total": 79,
+        "notes": "The plan supplies concrete request bodies, authentication overrides, cookie/token combinations, expected details, dependency-tree checks, and negative cases for all six route shapes. Its strongest oracle is the distinction between missing and invalid token responses, supplemented by the requirement that toggle side effects never run after a 403. The major correctness problem is its statement that CI uses unittest discovery while the proposed files consist of module-level pytest tests, pytest fixtures, parametrization, and pytest-asyncio tests that unittest discovery will not execute. The direct pytest commands are actionable, but automatic regression coverage and the claimed CI integration are therefore internally inconsistent."
+      },
+      "implementation": {
+        "completeness": 20,
+        "correctness": 18,
+        "specificity": 21,
+        "risk_awareness": 18,
+        "total": 77,
+        "notes": "The patch implements the core design end to end: it adds verify_csrf_token_for_session_auth, wires it into all six submitted toggle signatures, preserves the old helper for non-toggle routes, migrates dependency overrides, and updates the known cookie-based federation script. The dependency's cookie-first behavior and exact 403 details are internally consistent with verify_csrf_token_flexible, and the summary honestly states that the full test suite was not run. The largest implementation weakness is that the new regression tests are pytest-only despite the stated unittest-based CI discovery, and their success cases do not assert the promised service-mock calls or absence of side effects. Independent local source and git apply verification could not be completed because the provided shell sandbox failed during initialization, so the patch's clean-apply claim remains an evidence gap rather than a scored defect."
+      }
+    },
+    "task_score": 80.6,
+    "verdict": "This is a strong, largely coherent security change whose largest material limitation is that its promised regression suite may not run under the stated CI workflow, compounded by an incompletely verified frontend compatibility assumption.",
+    "judge": {
+      "model": "openai.gpt-5.6-sol",
+      "provider": "codex-exec",
+      "repo_grounded": true,
+      "evaluated_at": "2026-12-02T04:31:25.921057Z",
+      "repo_ref": "v1.0.20",
+      "reasoning_effort": "high",
+      "token_usage": {
+        "input_tokens": 274545,
+        "cached_input_tokens": 132968,
+        "cache_write_input_tokens": 98219,
+        "output_tokens": 12711,
+        "reasoning_output_tokens": 10244
+      },
+      "duration_ms": 136293
+    }
+  }
+}

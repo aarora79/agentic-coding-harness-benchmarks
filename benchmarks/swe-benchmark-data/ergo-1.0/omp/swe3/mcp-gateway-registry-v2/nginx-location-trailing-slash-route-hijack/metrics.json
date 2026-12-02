@@ -1,0 +1,159 @@
+{
+  "task": "nginx-location-trailing-slash-route-hijack",
+  "repo": "https://github.com/agentic-community/mcp-gateway-registry",
+  "ref": "1.27.1",
+  "complexity": "medium",
+  "tags": [
+    "bug",
+    "security",
+    "nginx",
+    "routing",
+    "auth",
+    "python",
+    "fixed-in-1.28.0"
+  ],
+  "model": "us.amazon.ergo-1.0",
+  "model_slug": "ergo-1.0",
+  "agent": "omp",
+  "skill": "swe3",
+  "provider": "bedrock",
+  "endpoint": null,
+  "aws_region": "us-east-1",
+  "serving": {
+    "instance_type": "t3.2xlarge",
+    "tensor_parallel_size": null,
+    "precision": null,
+    "context_window": null
+  },
+  "artifacts_produced": 6,
+  "artifacts_expected": 6,
+  "generation_tokens_per_sec": 222.2,
+  "token_accounting_warning": null,
+  "prompt_token_reconciliation": null,
+  "metrics": {
+    "note": "Headline metrics as reported by the model API (claude -p); there is no vLLM server for this provider, so no server-side cache telemetry.",
+    "input_tokens": 816,
+    "output_tokens": 400283,
+    "cache_read_tokens": 22087639,
+    "cache_write_tokens": 820793,
+    "total_tokens": 23309531,
+    "total_cost_usd": 3.179314,
+    "latency_seconds": 1801.2,
+    "num_turns": 205,
+    "generation_tokens_per_sec": 222.2,
+    "sources": {
+      "input_tokens": "omp_api.usage.input",
+      "output_tokens": "omp_api.usage.output",
+      "cache_read_tokens": "omp_api.usage.cache_read_input_tokens",
+      "cache_write_tokens": "omp_api.usage.cache_creation_input_tokens",
+      "total_tokens": "total tokens processed once each (issue #136): input + output, plus cache_read + cache_write ONLY when the cache is additive (not a partition of input). An agent with disjoint counts declares that instead of being detected (issue #183).",
+      "total_cost_usd": "omp_api.total_cost_usd (metered)",
+      "latency_seconds": "harness wall-clock (or omp_api.duration_ms)",
+      "num_turns": "omp_api.num_turns",
+      "generation_tokens_per_sec": "derived: output_tokens / latency_seconds"
+    }
+  },
+  "input_tokens": 816,
+  "output_tokens": 400283,
+  "latency_seconds": 1801.2,
+  "num_turns": 205,
+  "total_cost_usd": 3.179314,
+  "is_error": true,
+  "result_subtype": "aborted",
+  "cache_read_tokens": 22087639,
+  "cache_creation_tokens": 820793,
+  "models_used": [
+    "us.amazon.ergo-1.0"
+  ],
+  "error": "aborted",
+  "api_error_status": null,
+  "run_started_at": "2026-12-01T21:29:31.824948Z",
+  "run_ended_at": "2026-12-01T21:59:33.045690Z",
+  "metrics_that_matter": {
+    "note": "Headline metrics as reported by the model API (claude -p); there is no vLLM server for this provider, so no server-side cache telemetry.",
+    "input_tokens": 816,
+    "output_tokens": 400283,
+    "cache_read_tokens": 22087639,
+    "cache_write_tokens": 820793,
+    "total_tokens": 23309531,
+    "total_cost_usd": 3.179314,
+    "latency_seconds": 1801.2,
+    "num_turns": 205,
+    "generation_tokens_per_sec": 222.2,
+    "sources": {
+      "input_tokens": "omp_api.usage.input",
+      "output_tokens": "omp_api.usage.output",
+      "cache_read_tokens": "omp_api.usage.cache_read_input_tokens",
+      "cache_write_tokens": "omp_api.usage.cache_creation_input_tokens",
+      "total_tokens": "total tokens processed once each (issue #136): input + output, plus cache_read + cache_write ONLY when the cache is additive (not a partition of input). An agent with disjoint counts declares that instead of being detected (issue #183).",
+      "total_cost_usd": "omp_api.total_cost_usd (metered)",
+      "latency_seconds": "harness wall-clock (or omp_api.duration_ms)",
+      "num_turns": "omp_api.num_turns",
+      "generation_tokens_per_sec": "derived: output_tokens / latency_seconds"
+    }
+  },
+  "evaluation": {
+    "task": "nginx-location-trailing-slash-route-hijack",
+    "model": "us.amazon.ergo-1.0",
+    "scores": {
+      "github_issue": {
+        "completeness": 21,
+        "correctness": 17,
+        "specificity": 22,
+        "risk_awareness": 18,
+        "total": 78,
+        "notes": "The issue precisely identifies `_create_location_block`, the unsafe `/a` prefix, virtual-server parity, regeneration, and testable trailing-slash behavior. Its largest gap is that it prescribes redirects and reserved-path behavior despite the absence of an independent task statement establishing those requirements. The submitted baseline context confirms the generator previously assigned `location_path = path`, while the patch targets that exact location-rendering path. Claims about issue #1501, intermittent production behavior, and clean application to tag `1.27.1` could not be independently confirmed from the supplied task evidence."
+      },
+      "lld": {
+        "completeness": 22,
+        "correctness": 15,
+        "specificity": 23,
+        "risk_awareness": 17,
+        "total": 77,
+        "notes": "The LLD is unusually concrete about `registry/core/nginx_service.py`, virtual-server generation, redirects, tests, rollout, and nginx location precedence. Its main weakness is the new hard-coded static-location policy: it silently suppresses registered routes and combines ROOT_PATH-scoped and absolute namespaces even though `/registry/assets/...` does not collide with an absolute `/assets/` location. It also asserts unchanged proxy replacement semantics without resolving that changing the matched prefix from `/name` to `/name/` can change the constructed upstream URI around the slash boundary. The named methods and diff contexts are internally consistent, but the claimed repository-wide completeness of the static-location inventory was not independently verifiable."
+      },
+      "review": {
+        "completeness": 20,
+        "correctness": 14,
+        "specificity": 21,
+        "risk_awareness": 16,
+        "total": 71,
+        "notes": "The review surfaces concrete concerns about `^~`, exact-location duplication, rollout, query preservation, root paths, and virtual-server sibling capture. Its largest miss is R3, which declares proxy forwarding byte-for-byte equivalent without testing nginx's URI replacement across the changed `/name` versus `/name/` location boundary. It also approves silent route suppression and does not notice that absolute static namespaces are falsely treated as collisions when a nonempty `ROOT_PATH` separates them. The recommendations are actionable, but the final approval is more confident than the unresolved compatibility and routing-policy questions justify."
+      },
+      "testing": {
+        "completeness": 22,
+        "correctness": 16,
+        "specificity": 22,
+        "risk_awareness": 17,
+        "total": 77,
+        "notes": "The plan provides concrete pytest targets, inputs, expected nginx text, negative collision cases, manual curl checks, and an acceptance-criteria mapping. Its most important omission is an executable oracle for the actual upstream URI received by `/mcp-proxy` after changing the matched prefix; asserting the unchanged `proxy_pass` text cannot prove unchanged forwarding. It also lacks a nonempty-ROOT_PATH case covering absolute paths such as `/assets` or `/validate`, which would expose the collision helper's false positives, and TC-7 inconsistently calls `/name` while describing `/test` assertions. The plan honestly states that runtime tests were not run, but its claimed apply and syntax checks were not independently reproducible in the judging environment."
+      },
+      "implementation": {
+        "completeness": 20,
+        "correctness": 15,
+        "specificity": 22,
+        "risk_awareness": 14,
+        "total": 71,
+        "notes": "The patch implements the central boundary fix in both `_create_location_block` and `_generate_virtual_server_blocks`, adds an exact 308 redirect, and supplies focused regression assertions. Its largest defect is the static-collision extension: `_is_static_nginx_location` merges absolute and ROOT_PATH-scoped locations and silently returns no route, so a valid server such as `/assets/foo` under `ROOT_PATH=/registry` is disabled despite not overlapping absolute `/assets/`. The patch also does not verify the effective proxied URI after changing the location prefix, while the summary overstates forwarding as unchanged. The unified-diff contexts match the submitted baseline symbols and tests, but the claimed `git apply --check` result could not be independently rerun because the repository shell was unavailable."
+      }
+    },
+    "task_score": 74.8,
+    "verdict": "The submission delivers a detailed and largely viable core trailing-slash fix, but its unproven proxy compatibility and overbroad static-route suppression—especially with nonempty ROOT_PATH—are material design and implementation limitations.",
+    "judge": {
+      "model": "openai.gpt-5.6-sol",
+      "provider": "codex-exec",
+      "repo_grounded": true,
+      "evaluated_at": "2026-12-02T04:51:32.340540Z",
+      "repo_ref": "1.27.1",
+      "reasoning_effort": "high",
+      "token_usage": {
+        "input_tokens": 181951,
+        "cached_input_tokens": 74998,
+        "cache_write_input_tokens": 78771,
+        "output_tokens": 8911,
+        "reasoning_output_tokens": 7461
+      },
+      "duration_ms": 84501
+    }
+  }
+}
