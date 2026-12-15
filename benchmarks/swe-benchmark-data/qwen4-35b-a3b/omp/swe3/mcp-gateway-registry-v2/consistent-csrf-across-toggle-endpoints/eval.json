@@ -1,0 +1,64 @@
+{
+  "task": "consistent-csrf-across-toggle-endpoints",
+  "model": "qwen4-35b-a3b",
+  "scores": {
+    "github_issue": {
+      "completeness": 23,
+      "correctness": 21,
+      "specificity": 23,
+      "risk_awareness": 22,
+      "total": 89,
+      "notes": "The issue clearly defines the inconsistent toggle behavior, cookie-versus-bearer security model, testable acceptance criteria, and explicit non-goals. Its six-route audit is internally corroborated by the patch adding the dependency to internal_toggle_service, toggle_service_api, and toggle_virtual_server while retaining existing agent, skill, and UI coverage. The largest weakness is that broad claims about every programmatic registration pipeline and the cookieless-auth invariant exceed what the absent independent task statement establishes. Exact route and authentication claims could not be independently checked because repository commands failed in the provided execution environment."
+    },
+    "lld": {
+      "completeness": 23,
+      "correctness": 20,
+      "specificity": 24,
+      "risk_awareness": 23,
+      "total": 90,
+      "notes": "The LLD is implementation-ready, naming verify_csrf_token_flexible, all affected route functions, token sources, failure strings, rollout behavior, and the structural auth-plus-CSRF invariant. Its proposed source changes closely match the submitted diff, including preserving header-before-form precedence and adding dependencies to the three previously uncovered handlers. A concrete inconsistency says four routes already declare CSRF and two gain it plus the internal endpoint, whereas its own audit and patch show three existing and three additions; the security argument also assumes the documented auth dependencies always reject unauthenticated callers. The pinned SHA, line references, proxy flow, and frontend references were not independently verifiable because the read-only checkout could not be queried."
+    },
+    "review": {
+      "completeness": 21,
+      "correctness": 20,
+      "specificity": 22,
+      "risk_awareness": 23,
+      "total": 86,
+      "notes": "The review identifies a meaningful load-bearing concern—the cookieless skip requires authenticated routes—and converts it into an actionable structural-test requirement that appears in the patch. It also addresses hybrid credentials, empty cookies, SameSite deployments, stale SPA sessions, observability, and rollback rather than merely approving the design. Its claim that four route modules already import verify_csrf_token_flexible is contradicted by the patch adding the import to virtual_server_routes.py, and it does not independently prove that every proxy-derived cookieless identity represents non-ambient authentication. Claims such as the internal JWT lifetime and existing test override behavior could not be verified against the inaccessible checkout."
+    },
+    "testing": {
+      "completeness": 20,
+      "correctness": 18,
+      "specificity": 23,
+      "risk_awareness": 21,
+      "total": 82,
+      "notes": "The plan supplies concrete requests and strong oracles for missing, invalid, expired, mismatched, form-field, hybrid, and cookieless cases, plus a useful route-structure invariant. The proposed tests use the real generate_csrf_token function and assert exact 403 details and response state rather than merely checking execution. However, route tests override authentication, so they do not demonstrate the real bearer/nginx/internal authentication flow or unauthenticated rejection, and the described register-then-enable end-to-end scenarios are not present in the patch. The checklist also claims four cases across all six routes, while the implementation contains four cases for four routes, three for internal, and two for the UI route; test commands and conventions could not be independently verified."
+    },
+    "implementation": {
+      "completeness": 20,
+      "correctness": 19,
+      "specificity": 23,
+      "risk_awareness": 21,
+      "total": 83,
+      "notes": "The production diff implements the central design end to end: it moves the session-cookie decision ahead of token extraction, retains existing cookie-path validation, and wires the shared dependency into the three uncovered handlers. The patch explicitly covers empty cookies, hybrid cookie-plus-bearer requests, session binding, expiration, exact error messages, and structural presence of recognized auth dependencies. The summary's claim of no deviations is overstated because the promised registration-pipeline end-to-end tests are absent and the internal route lacks the planned invalid-token case; authentication is overridden throughout the route tests. The diff contexts look internally coherent, but patch applicability, surrounding source conventions, and service-mock correctness could not be independently verified because repository inspection commands failed; the summary honestly states that tests were not executed."
+    }
+  },
+  "task_score": 86.0,
+  "verdict": "Strong and unusually concrete security work, with the main limitation that real authentication integration and the promised end-to-end registration coverage are asserted rather than demonstrated.",
+  "judge": {
+    "model": "openai.gpt-5.6-sol",
+    "provider": "codex-exec",
+    "repo_grounded": true,
+    "evaluated_at": "2026-12-15T06:49:49.528186Z",
+    "repo_ref": "v1.0.20",
+    "reasoning_effort": "high",
+    "token_usage": {
+      "input_tokens": 404439,
+      "cached_input_tokens": 354136,
+      "cache_write_input_tokens": 49925,
+      "output_tokens": 7992,
+      "reasoning_output_tokens": 6189
+    },
+    "duration_ms": 106176
+  }
+}

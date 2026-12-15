@@ -1,0 +1,64 @@
+{
+  "task": "build-docker-images-from-uv-lock",
+  "model": "qwen4-35b-a3b",
+  "scores": {
+    "github_issue": {
+      "completeness": 21,
+      "correctness": 19,
+      "specificity": 22,
+      "risk_awareness": 18,
+      "total": 80,
+      "notes": "The issue clearly identifies the two Dockerfiles, their existing `uv pip install --requirement` commands, the nine project roots, and concrete runtime acceptance checks. Its strongest feature is testable acceptance criteria covering missing and stale locks, health endpoints, editable installation, and exclusion of CUDA packages. The largest gap is that it adds locks for several MCP servers while explicitly leaving `Dockerfile.mcp-server*` resolving dependencies at build time, so those images remain nondeterministic despite motivating those locks as image coverage. No independent task statement was supplied, so the intended scope beyond the task identifier and internally consistent artifacts could not be verified."
+    },
+    "lld": {
+      "completeness": 20,
+      "correctness": 15,
+      "specificity": 23,
+      "risk_awareness": 18,
+      "total": 76,
+      "notes": "The LLD is unusually concrete about `docker/Dockerfile.auth`, `docker/Dockerfile.registry`, root source configuration, `--no-dev`, `--no-deps`, CI matrix entries, and rollout behavior. Its largest technical defect is overlooking that `uv sync` performs an exact synchronization by default: the registry's preinstalled `torchvision`, which is not in the root lock, can be removed even though the design promises unchanged packages and treats its removal as out of scope. The hardcoded root matrix and `setup-uv` version `latest` are acknowledged only partially and can allow future roots or uv behavior changes to escape the intended invariant. Empirical claims such as the exact 219 unchanged pins and dry-run package counts could not be independently confirmed because the supplied implementation diff is truncated before the complete root lock changes."
+    },
+    "review": {
+      "completeness": 18,
+      "correctness": 15,
+      "specificity": 21,
+      "risk_awareness": 17,
+      "total": 71,
+      "notes": "The review raises specific, useful concerns about the torch version move, source-less auth synchronization, double downloads, the hardcoded matrix, supply-chain permissions, and the `--no-dev` distinction between dependency groups and extras. Its largest omission is the exact-sync pruning of preinstalled `torchvision`; every reviewer approves the approach without testing the design's claim that the existing preinstall remains intact. The security review also overstates tamper detection, since an attacker changing both an artifact URL and its recorded hash is not detected merely by hash verification. Several asserted experiments and the final implemented resolutions were not independently verifiable from the truncated patch evidence."
+    },
+    "testing": {
+      "completeness": 18,
+      "correctness": 14,
+      "specificity": 21,
+      "risk_awareness": 17,
+      "total": 70,
+      "notes": "The plan covers lock consistency, negative paths, image builds, CPU-only torch, editable installation, CI wiring, rollback, and deployment with concrete commands and expected values. It fails to assert that `torchvision` remains installed, so it would miss the principal behavioral regression caused by exact `uv sync`, and it describes arm64 coverage without an actual cross-platform build procedure. The stale-lock test is brittle: it first creates an invalid duplicate table, overwrites the file, depends on an unchecked exact string replacement, and finishes with `echo`, which masks the expected failing exit status; the health tests also permit the containers to exit rather than establishing usable configuration. Execution was explicitly omitted, and the complete lockfiles and images were unavailable for independent validation."
+    },
+    "implementation": {
+      "completeness": 17,
+      "correctness": 13,
+      "specificity": 19,
+      "risk_awareness": 14,
+      "total": 63,
+      "notes": "The visible patch adds the nine-entry lock-check workflow and an `auth_server/uv.lock`, while the summary precisely describes the intended Dockerfile, manifest, lock, and editable-install changes. The implementation's largest defect is using exact `uv sync --frozen --no-dev` after an untracked `torchvision` preinstall, which can remove that package and contradicts the promised unchanged runtime package set and stated non-goal. The submitted diff is explicitly truncated before the critical Dockerfile, root `pyproject.toml`, root `uv.lock`, and remaining generated-lock hunks, so clean application, complete lock contents, and the claimed 219 unchanged pins could not be independently verified. The mutable `version: \"latest\"` uv setup and lack of a test for exact-sync pruning leave material reproducibility and compatibility risk despite the otherwise focused change."
+    }
+  },
+  "task_score": 72.0,
+  "verdict": "The submission is detailed and largely implementation-oriented, but it misses `uv sync`'s exact-environment pruning behavior and provides a truncated patch that prevents full verification of the most important changes.",
+  "judge": {
+    "model": "openai.gpt-5.6-sol",
+    "provider": "codex-exec",
+    "repo_grounded": true,
+    "evaluated_at": "2026-12-15T06:43:15.361835Z",
+    "repo_ref": "1.23.0",
+    "reasoning_effort": "high",
+    "token_usage": {
+      "input_tokens": 799900,
+      "cached_input_tokens": 665017,
+      "cache_write_input_tokens": 134631,
+      "output_tokens": 7966,
+      "reasoning_output_tokens": 6515
+    },
+    "duration_ms": 92734
+  }
+}

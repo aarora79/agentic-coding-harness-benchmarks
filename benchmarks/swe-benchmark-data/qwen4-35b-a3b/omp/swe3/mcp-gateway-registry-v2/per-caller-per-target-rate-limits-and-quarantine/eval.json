@@ -1,0 +1,64 @@
+{
+  "task": "per-caller-per-target-rate-limits-and-quarantine",
+  "model": "qwen4-35b-a3b",
+  "scores": {
+    "github_issue": {
+      "completeness": 24,
+      "correctness": 22,
+      "specificity": 24,
+      "risk_awareness": 23,
+      "total": 93,
+      "notes": "The issue's strongest aspect is its unusually testable contract: it specifies API shapes, 403-versus-429 behavior, admin asymmetry, seeding, metrics, UI behavior, and explicit non-goals. Its largest weakness is tension between descriptions of immediate quarantine and the acknowledged 30-second cache delay, though the acceptance criteria ultimately define the bound. Named integration points such as RateLimiter.check, _enforce_rate_limit, the membership collection, and marker-gated nginx handling are consistent with the submitted patch context. No independent task statement was supplied, and the local source could not be opened because the execution sandbox failed, so the claimed upstream issue and exact baseline commit remain independently unverifiable."
+    },
+    "lld": {
+      "completeness": 22,
+      "correctness": 18,
+      "specificity": 23,
+      "risk_awareness": 20,
+      "total": 83,
+      "notes": "The LLD is strongest where it commits to concrete repository integration: models, repository queries, counter keys, enforcement ordering, API guards, deployment wiring, and rollback behavior are all specified. Its largest deficiency is knowingly weakening the requirement that the member gauge be correct across replicas into a stale per-process snapshot; concurrent $setOnInsert upserts are also asserted race-safe without handling a possible duplicate-key race. The design filters list_all to avoid parsing quarantine documents but leaves the existing definition get-by-id path unaddressed, so requesting a reserved document can still attempt RateLimitDefinition parsing. Most paths and symbols align with the submitted diff context, but independent verification against the local checkout was unavailable."
+    },
+    "review": {
+      "completeness": 21,
+      "correctness": 18,
+      "specificity": 22,
+      "risk_awareness": 20,
+      "total": 81,
+      "notes": "The review's strongest contribution is its concrete discovery of the membership-outage semantic change, frontend form condition, seeding placement, cache latency, and deny-does-not-consume invariant. Its largest weakness is that it identifies the per-replica gauge defect but accepts a reinterpretation that does not satisfy the issue's cross-replica requirement. Byte explicitly notes that untouched replicas may export nothing, while the review does not demand periodic or shared-state sampling and also misses the reserved-document get-by-id problem. The claimed resolutions are visible in the LLD and patch, but their repository fit could not be independently checked locally."
+    },
+    "testing": {
+      "completeness": 20,
+      "correctness": 13,
+      "specificity": 22,
+      "risk_awareness": 18,
+      "total": 73,
+      "notes": "The plan's strongest aspect is its breadth and concrete oracles across API validation, counter independence, quarantine response semantics, deployment wiring, rollback, and compatibility. Its central setup is internally invalid: it expects a 60-second definition with user limit 3 and agent limit 2 to return 200, while the same plan states the default short-window floors are 20 and 10 and later expects a value of 5 to be rejected. It also claims Alice retains headroom after three allowed calls and a fourth denial at a limit of three, and it provides no real cross-replica gauge test. The pytest path and many named test files agree with the patch context, but none of the commands could be verified in the unavailable local sandbox."
+    },
+    "implementation": {
+      "completeness": 18,
+      "correctness": 14,
+      "specificity": 21,
+      "risk_awareness": 16,
+      "total": 69,
+      "notes": "The patch broadly implements the design across models, enforcement, repositories, API, UI, deployment configuration, documentation, and unit tests, with concrete composite-key and early-denial logic. The largest correctness gap is operational: the quarantine gauge is process-local rather than correct across replicas, and fail-closed membership-read errors deny before checking whether the corresponding quarantine group is disabled, undermining the documented global off-switch. The diff also filters list_all but leaves get_by_id able to parse axis-less reserved documents, and its documentation incorrectly shows a client subject being added to quarantine-targets even though target lookup requires agent or server subjects. It omits the promised integration coverage and the mandatory multi-window caller_target deny-does-not-consume test, and the claimed clean git apply check could not be independently reproduced because local command execution was unavailable."
+    }
+  },
+  "task_score": 79.8,
+  "verdict": "The submission is highly detailed and largely implementation-oriented, but material correctness gaps remain around replica-safe metrics, quarantine disable semantics during store failures, reserved-document API handling, and executable test consistency.",
+  "judge": {
+    "model": "openai.gpt-5.6-sol",
+    "provider": "codex-exec",
+    "repo_grounded": true,
+    "evaluated_at": "2026-12-15T07:07:28.098790Z",
+    "repo_ref": "1.27.1",
+    "reasoning_effort": "high",
+    "token_usage": {
+      "input_tokens": 618434,
+      "cached_input_tokens": 525697,
+      "cache_write_input_tokens": 92443,
+      "output_tokens": 5803,
+      "reasoning_output_tokens": 4208
+    },
+    "duration_ms": 101211
+  }
+}

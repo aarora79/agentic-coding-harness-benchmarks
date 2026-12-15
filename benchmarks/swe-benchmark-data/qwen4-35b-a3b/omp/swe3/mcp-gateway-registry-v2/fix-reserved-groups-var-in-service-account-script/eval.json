@@ -1,0 +1,64 @@
+{
+  "task": "fix-reserved-groups-var-in-service-account-script",
+  "model": "qwen4-35b-a3b",
+  "scores": {
+    "github_issue": {
+      "completeness": 23,
+      "correctness": 18,
+      "specificity": 23,
+      "risk_awareness": 21,
+      "total": 85,
+      "notes": "The issue clearly defines the failure, desired exit behavior, two affected scripts, compatibility constraints, testable acceptance criteria, and explicit non-goals. The submitted patch context corroborates the described GROUPS assignments and substring checks in both verify_setup() functions. Its largest weakness is an unsupported downstream-impact claim: it says macos-setup halts, while the review later says no automation consumes the result. Repository inspection was unavailable because the provided shell failed before executing commands, so the cited commit, line numbers, sweep results, and caller behavior could not be independently verified."
+    },
+    "lld": {
+      "completeness": 23,
+      "correctness": 20,
+      "specificity": 24,
+      "risk_awareness": 21,
+      "total": 88,
+      "notes": "The LLD is unusually implementation-ready for this small change, specifying both files, exact variable scope, grep semantics, Bash 3.2 constraints, non-goals, and rollback behavior. Its proposed replacement matches the submitted diff and correctly avoids local-with-assignment status masking while using literal whole-line matching. The statement that the pipeline's status propagates is incomplete because, without pipefail, curl failure can still be masked by a successful jq process. Claims about established repository conventions, environment variables, identical function bodies, and the macos-setup integration could not be independently checked due the repository-tool failure."
+    },
+    "review": {
+      "completeness": 19,
+      "correctness": 17,
+      "specificity": 20,
+      "risk_awareness": 19,
+      "total": 75,
+      "notes": "The review's strongest contribution is its concrete analysis of exact matching, option termination, Bash portability, status masking, and the remaining assign_to_group() substring risk. It gives an actionable mitigation: exact verification converts that deferred false positive into a loud failure. However, most personas approve without substantial challenge, and the SRE claim that no automation consumes the old failure contradicts the issue's assertion that Phase 12 halts. Assertions about Keycloak group-name restrictions, existing local usage, release impact, and caller behavior were not independently verifiable."
+    },
+    "testing": {
+      "completeness": 20,
+      "correctness": 14,
+      "specificity": 20,
+      "risk_awareness": 18,
+      "total": 72,
+      "notes": "The plan has strong breadth and concrete oracles for exact matches, substring rejection, regex literals, successful exits, idempotency, compatibility, and operator output. Its largest defect is test 1.7: rerunning the complete setup script after removing membership will normally restore membership before verify_setup(), so the proposed procedure does not exercise the genuine failure branch. The optional shellcheck pipeline can also report \"no reserved-array findings\" when shellcheck itself is unavailable, and the fixed sleep/readiness procedure is brittle. The docker-compose services, health endpoint, test-keycloak-mcp.sh command, and other repository-specific commands could not be independently verified."
+    },
+    "implementation": {
+      "completeness": 23,
+      "correctness": 21,
+      "specificity": 23,
+      "risk_awareness": 20,
+      "total": 87,
+      "notes": "The patch directly implements the design in both submitted verify_setup() contexts by introducing a local non-reserved variable and using grep -qxF -- for exact literal membership. The changes are minimal, internally consistent, Bash 3.2-compatible, and the summary truthfully states that functional tests were not executed. The principal residual behavior is the intentionally deferred substring check in assign_to_group(), which can still cause a failed setup attempt but should now fail safely during exact verification. Independent source-context and git apply --check validation was impossible because the repository shell failed before running commands, so the claimed baseline applicability and sweep remain evidence gaps."
+    }
+  },
+  "task_score": 81.4,
+  "verdict": "Strong, narrowly scoped work with a sound patch, limited mainly by an ineffective negative test and repository-specific claims that could not be independently verified.",
+  "judge": {
+    "model": "openai.gpt-5.6-sol",
+    "provider": "codex-exec",
+    "repo_grounded": true,
+    "evaluated_at": "2026-12-15T06:53:33.470845Z",
+    "repo_ref": "1.27.1",
+    "reasoning_effort": "high",
+    "token_usage": {
+      "input_tokens": 185047,
+      "cached_input_tokens": 153124,
+      "cache_write_input_tokens": 31671,
+      "output_tokens": 4391,
+      "reasoning_output_tokens": 2771
+    },
+    "duration_ms": 67454
+  }
+}
