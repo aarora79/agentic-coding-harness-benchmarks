@@ -1,0 +1,64 @@
+{
+  "task": "server-side-oauth-token-storage",
+  "model": "qwen4-35b-a3b",
+  "scores": {
+    "github_issue": {
+      "completeness": 21,
+      "correctness": 17,
+      "specificity": 22,
+      "risk_awareness": 20,
+      "total": 80,
+      "notes": "The issue provides unusually concrete acceptance criteria, error statuses, compatibility requirements, and explicit non-goals. Its largest deficiency is scope honesty: the title promises that \"Get JWT Token\" works, while the issue explicitly leaves both POST /api/tokens/generate and dashboard adoption unchanged. The auth_server/server.py patch context also shows that id_token remains in session_data, undermining the claim that the cookie contains only metadata and token_reference. No independent task statement was supplied, so the provider-specific size estimates and intended API contract remain artifact-defined rather than externally established."
+    },
+    "lld": {
+      "completeness": 20,
+      "correctness": 16,
+      "specificity": 23,
+      "risk_awareness": 20,
+      "total": 79,
+      "notes": "The LLD is highly specific about oauth2_callback, repository interfaces, MongoDB indexes, encryption, rollout, and failure handling. Its central omission is that the proposed callback still retains token_data.get(\"id_token\") in session_data, contradicting repeated claims that raw tokens leave the cookie and leaving a realistic large-token source unresolved. It also promises clear storage-unavailable behavior, but registry/auth/routes.py only handles a None repository; MongoDB exceptions during get_tokens or revoke_tokens remain unhandled. The timeout, legacy-cookie, file-backend, key-rotation, orphan-document, and read-time-expiry discussions otherwise demonstrate strong risk analysis."
+    },
+    "review": {
+      "completeness": 21,
+      "correctness": 19,
+      "specificity": 22,
+      "risk_awareness": 21,
+      "total": 83,
+      "notes": "The review finds concrete defects with consequences and actionable fixes, notably DELETE idempotency, the unbounded MongoDB login wait, and caching of credential responses. It misses the retained id_token in auth_server/server.py and the absence of exception handling for MongoDB failures on retrieval. Its resolution claiming no-store coverage for error responses is incorrect because registry/auth/routes.py raises ordinary HTTPException responses without that header. Despite those misses, its prioritized cross-functional analysis materially improves the submitted LLD."
+    },
+    "testing": {
+      "completeness": 21,
+      "correctness": 16,
+      "specificity": 22,
+      "risk_awareness": 20,
+      "total": 79,
+      "notes": "The plan supplies concrete status-code oracles and covers revocation, expiry, cross-user scoping, legacy cookies, file storage, CSRF, and cookie-only validation. Its repository example incorrectly expects inserted[\"token_reference\"], while the LLD and patch store the reference as MongoDB _id, creating a direct cross-artifact contradiction. The cookie-size scenario uses multi-kilobyte access and refresh tokens but a tiny mock id_token, so it does not test the retained token most likely to carry large identity claims. It also lacks an endpoint test for MongoDB exceptions and a failed refresh-token decryption oracle."
+    },
+    "implementation": {
+      "completeness": 18,
+      "correctness": 14,
+      "specificity": 21,
+      "risk_awareness": 16,
+      "total": 69,
+      "notes": "The patch implements the principal store, encryption utility, scoped repository, callback integration, endpoints, configuration, and substantial unit coverage in a coherent end-to-end change. However, auth_server/server.py still puts id_token into the cookie, while registry/auth/routes.py converts repository outages into uncontrolled 500 responses and silently returns refresh_token null when decryption of an existing refresh token fails. The large-cookie test uses a small id_token, and the timeout test raises TimeoutError immediately rather than proving asyncio.wait_for bounds a slow operation. The claimed clean git apply and exact baseline compatibility could not be independently confirmed because local repository execution was unavailable in this evaluation."
+    }
+  },
+  "task_score": 78.0,
+  "verdict": "This is a strong, unusually concrete design package with a substantial implementation, but retaining the ID token in the cookie and incomplete storage-failure handling leave critical behavior short of its stated guarantees.",
+  "judge": {
+    "model": "openai.gpt-5.6-sol",
+    "provider": "codex-exec",
+    "repo_grounded": true,
+    "evaluated_at": "2026-12-15T07:11:31.998495Z",
+    "repo_ref": "1.23.0",
+    "reasoning_effort": "high",
+    "token_usage": {
+      "input_tokens": 395897,
+      "cached_input_tokens": 327950,
+      "cache_write_input_tokens": 67695,
+      "output_tokens": 7236,
+      "reasoning_output_tokens": 5600
+    },
+    "duration_ms": 87339
+  }
+}

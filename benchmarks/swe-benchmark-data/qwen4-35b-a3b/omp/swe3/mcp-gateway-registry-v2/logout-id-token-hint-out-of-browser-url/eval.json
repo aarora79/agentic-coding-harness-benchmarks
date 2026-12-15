@@ -1,0 +1,64 @@
+{
+  "task": "logout-id-token-hint-out-of-browser-url",
+  "model": "qwen4-35b-a3b",
+  "scores": {
+    "github_issue": {
+      "completeness": 22,
+      "correctness": 17,
+      "specificity": 23,
+      "risk_awareness": 20,
+      "total": 82,
+      "notes": "The issue provides unusually concrete scope, user impact, acceptance criteria, fallback behavior, and named integration points such as `logout_handler`, `settings.auth_server_url`, and `_validate_jwt_format`. Its largest deficiency is overstating the security outcome: the proposed registry 303 relays an IdP URL that can itself contain `id_token_hint`, so the token may remain in browser history, contrary to the broad title and disclosure claims. It also requires the token never be logged while retaining it in the internal GET query, which can be recorded by auth-server access logging. No independent task statement was supplied, so the claimed issue-number relationships and precise incident behavior could not be independently established."
+    },
+    "lld": {
+      "completeness": 23,
+      "correctness": 17,
+      "specificity": 23,
+      "risk_awareness": 22,
+      "total": 85,
+      "notes": "The LLD is highly implementation-oriented, naming `registry/auth/routes.py`, `auth_server/server.py`, `_is_redirect_within_cookie_domain`, meter changes, deployment behavior, and mixed-version flows. Its main correctness limitation is that the selected Location-relay architecture removes the JWT from the public registry-to-auth-server hop but not necessarily from browser-facing URLs, because the IdP Location commonly contains the same hint. It thoughtfully covers provider-path validation, internal connectivity failure, rollout, metrics, and residual forwarded-header and access-log risks. However, a 3xx response without `Location` silently falls back without incrementing the advertised degradation counter, and logging arbitrary exception text does not guarantee the token can never appear in logs."
+    },
+    "review": {
+      "completeness": 21,
+      "correctness": 16,
+      "specificity": 22,
+      "risk_awareness": 20,
+      "total": 79,
+      "notes": "The review identifies concrete improvements rather than merely approving the design, notably the S2S-failure metric, provider charset guard, counter semantics, residual forwarded-header risk, and internal-URL regression assertion. Its largest omission is failure to challenge the central browser-history claim; the security review explicitly says the credential is removed from browser history even though the browser is redirected to an IdP URL that may contain `id_token_hint`. It also misses the unobserved 3xx-without-Location fallback and possible sensitive data in logged exception strings. The resolutions are prioritized and actionable, but the verdict is more confident than those unresolved correctness gaps warrant."
+    },
+    "testing": {
+      "completeness": 22,
+      "correctness": 16,
+      "specificity": 23,
+      "risk_awareness": 19,
+      "total": 80,
+      "notes": "The plan gives concrete setup, actions, and oracles across unit, compatibility, deployment, UX, rollback, and WAF scenarios, including exact S2S URL and forwarded-header assertions. Its central regression oracle is narrowed incorrectly: `IDP_LOGOUT_URL` explicitly contains `id_token_hint`, and the success test requires the browser to be redirected there, so it cannot prove the broad no-browser-URL or browser-history claim. The manual auth-server curl omits the forwarded headers that the plan itself says redirect validation depends on, while the session-deletion-order test only proves deletion occurred, not that it occurred before the handoff or response. The plan also deliberately expects no failure metric for a 302 without `Location`, preserving an operational blind spot; repository Make targets and commands could not be independently verified."
+    },
+    "implementation": {
+      "completeness": 21,
+      "correctness": 15,
+      "specificity": 22,
+      "risk_awareness": 18,
+      "total": 76,
+      "notes": "The patch consistently implements the proposed S2S design across `registry/auth/routes.py`, meters, documentation, and focused tests, including the internal URL, forwarded headers, provider guard, cookie clearing, and local fallback. The largest defect is that it relays the auth server's IdP Location directly to the browser, so an IdP URL containing `id_token_hint` remains browser-facing and the implementation only removes the public application/WAF hop. A 3xx without `Location` causes local-only fallback without a warning or `logout_s2s_failed` increment, despite the metric being described as the degradation signal, and exception text is logged without sanitization. The diff context is internally coherent with the named symbols, but clean application and surrounding repository conventions could not be independently verified because repository file access was unavailable."
+    }
+  },
+  "task_score": 80.4,
+  "verdict": "This is a strong, unusually specific submission for bypassing the application WAF, but it materially overclaims removal of the ID token from browser-facing URLs and leaves one silent fallback path.",
+  "judge": {
+    "model": "openai.gpt-5.6-sol",
+    "provider": "codex-exec",
+    "repo_grounded": true,
+    "evaluated_at": "2026-12-15T07:02:08.163352Z",
+    "repo_ref": "1.27.1",
+    "reasoning_effort": "high",
+    "token_usage": {
+      "input_tokens": 302335,
+      "cached_input_tokens": 257278,
+      "cache_write_input_tokens": 44763,
+      "output_tokens": 7985,
+      "reasoning_output_tokens": 6159
+    },
+    "duration_ms": 87630
+  }
+}

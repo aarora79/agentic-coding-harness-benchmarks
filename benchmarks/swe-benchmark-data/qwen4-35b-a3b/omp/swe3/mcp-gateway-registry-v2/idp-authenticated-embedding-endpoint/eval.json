@@ -1,0 +1,64 @@
+{
+  "task": "idp-authenticated-embedding-endpoint",
+  "model": "qwen4-35b-a3b",
+  "scores": {
+    "github_issue": {
+      "completeness": 23,
+      "correctness": 20,
+      "specificity": 24,
+      "risk_awareness": 22,
+      "total": 89,
+      "notes": "The issue provides unusually concrete user stories, exclusions, deployment surfaces, security requirements, and testable acceptance criteria. Its repository references correspond to symbols and contexts shown in the submitted diff, including LiteLLMClient, Settings, CONFIG_GROUPS, and DocumentDBSearchRepository._get_embedding_model(). The largest weakness is an overstrong unchanged-default claim that later artifacts contradict through unconditional Compose and ECS environment additions, while the ECS secret placeholder also undermines the promised missing-secret startup failure. No independent task statement was supplied, so the broad surface requirements can only be assessed for internal consistency and repository fit."
+    },
+    "lld": {
+      "completeness": 22,
+      "correctness": 15,
+      "specificity": 24,
+      "risk_awareness": 19,
+      "total": 80,
+      "notes": "The LLD is highly implementation-specific, covering Python data flow, validation, secret handling, deployment wiring, tests, rollback, and deliberate deviations from FederationAuthManager. Its strongest technical decisions are per-call api_key injection, locked lazy refresh, fail-closed response parsing, and explicit integration through registry/embeddings/client.py and search_repository.py. Its principal defect is contradictory Terraform reasoning: it specifies a \"not-configured\" secret value while claiming conditional injection prevents an empty secret from passing the application's non-empty validation, and it describes default ECS behavior as unchanged despite adding five task environment variables unconditionally. It also describes provider initialization logging as startup behavior even though the provider is constructed lazily when the embedding model is first requested."
+    },
+    "review": {
+      "completeness": 19,
+      "correctness": 15,
+      "specificity": 21,
+      "risk_awareness": 18,
+      "total": 73,
+      "notes": "The review finds concrete defects rather than merely approving the design, notably unguarded expires_in parsing, non-positive lifetimes, credential precedence visibility, cleartext endpoints, and URL userinfo. Those findings are actionable and the revised design incorporates their resolutions. The largest omission is deployment correctness: the SRE review explicitly accepts the ECS \"not-configured\" placeholder even though it defeats missing-secret fail-fast validation, and it incorrectly claims default Terraform behavior has no state or task-definition churn. It also names CONFIG_SECTIONS although the actual registry symbol shown by the source context is CONFIG_GROUPS, weakening its claim of direct repository verification."
+    },
+    "testing": {
+      "completeness": 21,
+      "correctness": 13,
+      "specificity": 22,
+      "risk_awareness": 19,
+      "total": 75,
+      "notes": "The plan has strong behavioral oracles for request form data, caching, refresh, concurrency, error handling, log hygiene, validation, masking, deployment rendering, rollback, and an end-to-end bearer check. It maps important tests to specific files such as test_idp_token_provider.py, test_embeddings_client.py, and test_embeddings_idp_validation.py. Several executable expectations are wrong: the ECS patch always adds five EMBEDDINGS_IDP variables when disabled, Compose always renders the new keys, and grep -c EMBEDDINGS_IDP_ .env.example cannot reliably equal six because explanatory text also contains that prefix. The asserted config API shape, semantic-search endpoint, and several deployment commands were not demonstrated against executed repository checks, so their validity remains unverified."
+    },
+    "implementation": {
+      "completeness": 20,
+      "correctness": 10,
+      "specificity": 21,
+      "risk_awareness": 14,
+      "total": 65,
+      "notes": "The Python portion substantially implements the design through IdPAuthTokenProvider, Settings validation, LiteLLMClient per-call bearer injection, DocumentDB repository wiring, masking, documentation, and focused unit tests. The largest defect is in terraform/aws-ecs/modules/mcp-gateway/ecs-services.tf: the conditional secret list is inserted as an element inside the existing static secrets list rather than as another concat argument, producing a nested list where secret objects are expected and likely breaking ECS Terraform planning for all configurations. The ECS secret version also injects \"not-configured\" when enabled with an empty secret, so application validation sees a non-empty value and does not deliver the promised startup failure; five IdP environment entries are likewise unconditional despite unchanged-default claims. The submission states that tests were not run, and independent local git/apply verification could not be completed because repository command execution failed in the provided read-only environment."
+    }
+  },
+  "task_score": 76.4,
+  "verdict": "The submission has exceptionally detailed design work and a credible Python implementation, but a required Terraform/ECS path is internally malformed and contradicts its fail-fast and unchanged-default guarantees.",
+  "judge": {
+    "model": "openai.gpt-5.6-sol",
+    "provider": "codex-exec",
+    "repo_grounded": true,
+    "evaluated_at": "2026-12-15T06:57:33.983461Z",
+    "repo_ref": "1.28.0",
+    "reasoning_effort": "high",
+    "token_usage": {
+      "input_tokens": 469349,
+      "cached_input_tokens": 400935,
+      "cache_write_input_tokens": 68120,
+      "output_tokens": 9078,
+      "reasoning_output_tokens": 7540
+    },
+    "duration_ms": 102198
+  }
+}
